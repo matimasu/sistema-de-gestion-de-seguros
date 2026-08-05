@@ -1,0 +1,58 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: siniestros-backend
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:siniestros_db}?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=America/Argentina/Buenos_Aires&allowPublicKeyRetrieval=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      # 'update' para levantar rapido en desarrollo. Pasar a 'validate' + Flyway/Liquibase en produccion.
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: America/Argentina/Buenos_Aires
+    open-in-view: false
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+app:
+  jwt:
+    # Cambiar este secreto en produccion (variable de entorno JWT_SECRET). Debe tener al menos 32 caracteres.
+    secret: ${JWT_SECRET:cambiar-este-secreto-super-largo-para-produccion-1234567890}
+    access-token-expiration-ms: ${JWT_ACCESS_EXP:3600000}   # 60 min
+    refresh-token-expiration-ms: ${JWT_REFRESH_EXP:604800000} # 7 dias
+  storage:
+    base-path: ${STORAGE_PATH:./almacenamiento}
+    polizas-subdir: polizas
+    formularios-subdir: formularios
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:4200,http://localhost:5173}
+  admin-seed:
+    # Al arrancar por primera vez (si no hay ningun usuario) se crea un admin con estos datos.
+    email: ${ADMIN_EMAIL:admin@productora.com}
+    password: ${ADMIN_PASSWORD:Admin1234!}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.empresa.seguros: DEBUG
+    org.springframework.security: INFO
