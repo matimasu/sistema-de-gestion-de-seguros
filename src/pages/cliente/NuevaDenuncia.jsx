@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { crearFormulario, formulariosDisponibles } from '../../api/formularios';
+import { listarPolizasAutomotoresPorCliente } from '../../api/polizas';
+import { apiErrorMessage } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { Button, DynamicField, Loading } from '../../components/ui';
+import { TIPOS_FORMULARIO } from '../../utils/constants';
+import { DEFAULT_FORM, getGruposEditables } from './formularioSchema';
+
+const TIPOS = Object.keys(TIPOS_FORMULARIO);
+
+export default function NuevaDenuncia() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [disponibles, setDisponibles] = useState(null);
+  const [loadingDisponibles, setLoadingDisponibles] = useState(true);
+  const [error, setError] = useState('');
+
+  const [tipoSeleccionado, setTipoSeleccionado] = useState(null);
+  const [patentes, setPatentes] = useState([]);
+  const [form, setForm] = useState(DEFAULT_FORM);
+  const [enviando, setEnviando] = useState(false);
+  const [enviado, setEnviado] = useState(false);
+
+  useEffect(() => {
+    setLoadingDisponibles(true);
+    formulariosDisponibles(user.id)
+      .then(setDisponibles)
+      .catch((err) => setError(apiErrorMessage(err, 'No se pudo consultar qué formularios podés completar')))
+      .finally(() => setLoadingDisponibles(false));
+  }, [user.id]);
+
+  function elegirTipo(tipo) {
+    setTipoSeleccionado(tipo);
+    setForm(DEFAULT_FORM);
+    setError('');
+    setEnviado(false);
+    if (tipo === 'AUTOMOTORES') {
+      listarPolizasAutomotoresPorCliente(user.id)
+        .then((polizas) => setPatentes(polizas.map((p) => p.patente).filter(Boolean)))
+        .catch(() => setPatentes([]));
+    }
+  }
+
+  const grupos = useMemo(
+    () => (tipoSeleccionado ? getGruposEditables(tipoSeleccionado, { patentes }) : []),
+    [tipoSeleccionado, patentes]
+  );
+
+  function set(name, value) {
+    setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setEnviando(true);
+    setError('');
+    try {
+      const payload = { ...form, tipoFormulario: tipoSeleccionado, clienteId: user.id };
+      // Limpieza básica: números vacíos a null, booleans ya vienen resueltos por el checkbox.
+      ['cantidadTerceros', 'cantidadAlumnos', 'cantidadDocentes'].forEach((k) => {
+        payload[k] = payload[k] === '' ? null : Number(payload[k]);
+      });
+      const creado = await crearFormulario(payload);
+      setEnviado(true);
+      setTimeout(() => navigate(`/panel-cliente/denuncias/${creado.id}`), 900);
+    } catch (err) {
+      setError(apiErrorMessage(err, 'No se pudo enviar la denuncia'));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (loadingDisponibles) return <Loading label="Consultando tus pólizas" />;
+
+  return (
+    <div>
+      <div className="page-head">
+        <div>
+          <h1>Enviar denuncia de siniestro</h1>
+          <p className="sub">Elegí el tipo de siniestro. Solo se pueden enviar los formularios habilitados según tus pólizas vigentes.</p>
+        </div>
+      </div>
+
+      {error && <div className="banner-error">{error}</div>}
+      {enviado && <div className="banner-info">Denuncia enviada correctamente. Te llevamos al detalle…</div>}
+
+      <div className="stat-row" style={{ marginBottom: 24 }}>
+        {TIPOS.map((tipo) => {
+          const info = disponibles?.find((d) => d.tipoFormulario === tipo);
+          const habilitado = !!info?.habilitado;
+          return (
+            <button
+              key={tipo}
+              type="button"
+              disabled={!habilitado}
+              onClick={() => elegirTipo(tipo)}
+              className="stat-tile"
+              style={{
+                textAlign: 'left',
+                cursor: habilitado ? 'pointer' : 'not-allowed',
+                opacity: habilitado ? 1 : 0.5,
+                borderColor: tipoSeleccionado === tipo ? 'var(--amber-600)' : undefined,
+                borderWidth: tipoSeleccionado === tipo ? 2 : undefined,
+              }}
+            >
+              <div className="lbl" style={{ fontWeight: 600, color: 'var(--ink-900)', fontSize: 13 }}>
+                {TIPOS_FORMULARIO[tipo]}
+              </div>
+              <div className="lbl" style={{ marginTop: 4 }}>
+                {habilitado ? 'Habilitado' : info?.motivo || 'No disponible'}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {tipoSeleccionado && (
+        <form className="card card-pad" onSubmit={handleSubmit}>
+          <h2 style={{ marginBottom: 16 }}>{TIPOS_FORMULARIO[tipoSeleccionado]}</h2>
+
+          {grupos.map((grupo) => {
+            const mostrar = grupo.showIf ? grupo.showIf(form) : true;
+            if (!mostrar) return null;
+
+            const activo = grupo.toggle ? !!form[grupo.toggle] : true;
+
+            return (
+              <div key={grupo.label}>
+                <div className="section-label">{grupo.label}</div>
+
+                {grupo.toggle && (
+                  <div className="checkbox-row" style={{ marginBottom: 14 }}>
+                    <input
+                      type="checkbox"
+                      id={grupo.toggle}
+                      checked={!!form[grupo.toggle]}
+                      onChange={(e) => set(grupo.toggle, e.target.checked)}
+                    />
+                    <label htmlFor={grupo.toggle}>{grupo.toggleLabel}</label>
+                  </div>
+                )}
+
+                {activo && (
+                  <div className="form-grid" style={{ marginBottom: 10 }}>
+                    {grupo.fields.map((field) => (
+                      <DynamicField
+                        key={field.name}
+                        field={field}
+                        value={form[field.name]}
+                        onChange={(v) => set(field.name, v)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+            <Button type="button" tone="ghost" onClick={() => setTipoSeleccionado(null)}>
+              Cancelar
+            </Button>
+            <Button type="submit" tone="primary" disabled={enviando}>
+              {enviando ? 'Enviando…' : 'Enviar denuncia'}
+            </Button>
+          </div>
+          <p className="sub" style={{ marginTop: 10 }}>
+            Los adjuntos (fotos, documentación, etc.) son opcionales y se pueden agregar después de enviar la denuncia,
+            desde su detalle en "Mis denuncias".
+          </p>
+        </form>
+      )}
+    </div>
+  );
+}

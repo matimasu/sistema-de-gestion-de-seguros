@@ -1,0 +1,53 @@
+/*
+  Sistema de diseño "Expediente"
+  ------------------------------------------------------------
+  Inspirado en el mundo material del negocio: carpetas de
+  papel manila, fichas de póliza, sellos de recepción y libros
+  de actas. Fondo papel frío, tinta casi-negra, y dos acentos
+  que además codifican estado (ámbar = pendiente/atención,
+  verde ficha = vigente/al día, ladrillo = vencido/rechazado).
+*/
+
+:root {
+  /* Tinta */
+  --ink-900: #1c2430;
+  --ink-800: #262f3d;
+  --ink-700: #3a4453;
+  --ink-500: #5b6472;
+  --ink-300: #8b93a0;
+
+  /* Papel */
+  --paper-0: #ffffff;
+  --paper-50: #f5f4ef;
+  --paper-100: #ece9df;
+  --line: #dcd7c9;
+  --line-strong: #c6c0ac;
+
+  /* Acento ámbar — "sello" / pendiente */
+  --amber-700: #9a5f22;
+  --amber-600: #b9752c;
+  --amber-100: #f3e3cc;
+
+  /* Acento verde ficha — vigente / ok */
+  --teal-700: #24594d;
+  --teal-600: #2f7a68;
+  --teal-100: #dcece5;
+
+  /* Acento ladrillo — vencido / error / a revisión */
+  --brick-700: #8f3826;
+  --brick-600: #a6412b;
+  --brick-100: #f1ded7;
+
+  /* Tipografía */
+  --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+  /* Escala */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --shadow-card: 0 1px 2px rgba(28, 36, 48, 0.06), 0 1px 1px rgba(28, 36, 48, 0.04);
+  --shadow-pop: 0 10px 30px rgba(28, 36, 48, 0.18);
+
+  --sidebar-w: 232px;
+}
