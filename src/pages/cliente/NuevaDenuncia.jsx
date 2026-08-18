@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { crearFormulario, formulariosDisponibles } from '../../api/formularios';
+import { crearFormulario, formulariosDisponibles, subirArchivoFormulario } from '../../api/formularios';
 import { listarPolizasAutomotoresPorCliente } from '../../api/polizas';
 import { apiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +13,7 @@ const TIPOS = Object.keys(TIPOS_FORMULARIO);
 export default function NuevaDenuncia() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
 
   const [disponibles, setDisponibles] = useState(null);
   const [loadingDisponibles, setLoadingDisponibles] = useState(true);
@@ -21,8 +22,11 @@ export default function NuevaDenuncia() {
   const [tipoSeleccionado, setTipoSeleccionado] = useState(null);
   const [patentes, setPatentes] = useState([]);
   const [form, setForm] = useState(DEFAULT_FORM);
+  const [archivos, setArchivos] = useState([]);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [subiendoArchivos, setSubiendoArchivos] = useState(false);
+  const [uploadWarning, setUploadWarning] = useState('');
 
   useEffect(() => {
     setLoadingDisponibles(true);
@@ -35,8 +39,10 @@ export default function NuevaDenuncia() {
   function elegirTipo(tipo) {
     setTipoSeleccionado(tipo);
     setForm(DEFAULT_FORM);
+    setArchivos([]);
     setError('');
     setEnviado(false);
+    setUploadWarning('');
     if (tipo === 'AUTOMOTORES') {
       listarPolizasAutomotoresPorCliente(user.id)
         .then((polizas) => setPatentes(polizas.map((p) => p.patente).filter(Boolean)))
@@ -53,10 +59,21 @@ export default function NuevaDenuncia() {
     setForm((prev) => ({ ...prev, [name]: value }));
   }
 
+  function agregarArchivos(e) {
+    const nuevos = Array.from(e.target.files || []);
+    if (nuevos.length) setArchivos((prev) => [...prev, ...nuevos]);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
+  function quitarArchivo(idx) {
+    setArchivos((prev) => prev.filter((_, i) => i !== idx));
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setEnviando(true);
     setError('');
+    setUploadWarning('');
     try {
       const payload = { ...form, tipoFormulario: tipoSeleccionado, clienteId: user.id };
       // Limpieza básica: números vacíos a null, booleans ya vienen resueltos por el checkbox.
@@ -64,6 +81,25 @@ export default function NuevaDenuncia() {
         payload[k] = payload[k] === '' ? null : Number(payload[k]);
       });
       const creado = await crearFormulario(payload);
+
+      if (archivos.length) {
+        setSubiendoArchivos(true);
+        const fallidos = [];
+        for (const file of archivos) {
+          try {
+            await subirArchivoFormulario(creado.id, file);
+          } catch {
+            fallidos.push(file.name);
+          }
+        }
+        setSubiendoArchivos(false);
+        if (fallidos.length) {
+          setUploadWarning(
+            `La denuncia se envió, pero no se pudieron adjuntar estos archivos: ${fallidos.join(', ')}. Podés reintentar desde el detalle.`
+          );
+        }
+      }
+
       setEnviado(true);
       setTimeout(() => navigate(`/panel-cliente/denuncias/${creado.id}`), 900);
     } catch (err) {
@@ -85,6 +121,7 @@ export default function NuevaDenuncia() {
       </div>
 
       {error && <div className="banner-error">{error}</div>}
+      {uploadWarning && <div className="banner-error">{uploadWarning}</div>}
       {enviado && <div className="banner-info">Denuncia enviada correctamente. Te llevamos al detalle…</div>}
 
       <div className="stat-row" style={{ marginBottom: 24 }}>
@@ -159,18 +196,35 @@ export default function NuevaDenuncia() {
             );
           })}
 
+          <div>
+            <div className="section-label">Adjuntos (opcionales)</div>
+            {archivos.map((file, idx) => (
+              <div className="file-row" key={`${file.name}-${file.lastModified}-${idx}`}>
+                <span>{file.name}</span>
+                <button type="button" className="link-btn" onClick={() => quitarArchivo(idx)}>
+                  Quitar
+                </button>
+              </div>
+            ))}
+            <div style={{ marginTop: 10 }}>
+              <input ref={fileInputRef} type="file" multiple onChange={agregarArchivos} style={{ display: 'none' }} />
+              <Button type="button" tone="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
+                + Adjuntar archivo
+              </Button>
+            </div>
+            <p className="sub" style={{ marginTop: 10 }}>
+              Podés adjuntar fotos o documentación del siniestro; se envían junto con la denuncia.
+            </p>
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
             <Button type="button" tone="ghost" onClick={() => setTipoSeleccionado(null)}>
               Cancelar
             </Button>
             <Button type="submit" tone="primary" disabled={enviando}>
-              {enviando ? 'Enviando…' : 'Enviar denuncia'}
+              {subiendoArchivos ? 'Subiendo adjuntos…' : enviando ? 'Enviando…' : 'Enviar denuncia'}
             </Button>
           </div>
-          <p className="sub" style={{ marginTop: 10 }}>
-            Los adjuntos (fotos, documentación, etc.) son opcionales y se pueden agregar después de enviar la denuncia,
-            desde su detalle en "Mis denuncias".
-          </p>
         </form>
       )}
     </div>

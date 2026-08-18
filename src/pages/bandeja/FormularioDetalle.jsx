@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  finalizarRevision,
   listarArchivosFormulario,
   marcarNoLeido,
   marcarRevision,
@@ -64,6 +65,18 @@ export default function FormularioDetalle() {
     }
   }
 
+  async function handleFinalizarRevision() {
+    setBusy(true);
+    try {
+      await finalizarRevision(id);
+      navigate('/bandeja?vista=LEIDO');
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -116,7 +129,12 @@ export default function FormularioDetalle() {
               Marcar a revisión
             </Button>
           )}
-          {formulario.estadoLectura !== 'NO_LEIDO' && (
+          {formulario.estadoLectura === 'EN_REVISION' && (
+            <Button tone="primary" size="sm" disabled={busy} onClick={handleFinalizarRevision}>
+              Finalizar revisión
+            </Button>
+          )}
+          {formulario.estadoLectura === 'LEIDO' && (
             <Button tone="ghost" size="sm" disabled={busy} onClick={handleMarcarNoLeido}>
               Marcar como no leído
             </Button>

@@ -40,6 +40,10 @@ export function marcarRevision(id) {
   return api.put(`/api/formularios/${id}/marcar-revision`).then((r) => r.data);
 }
 
+export function finalizarRevision(id) {
+  return api.put(`/api/formularios/${id}/finalizar-revision`).then((r) => r.data);
+}
+
 export function listarFormulariosPorCliente(clienteId) {
   return api.get(`/api/formularios/cliente/${clienteId}`).then((r) => r.data);
 }
