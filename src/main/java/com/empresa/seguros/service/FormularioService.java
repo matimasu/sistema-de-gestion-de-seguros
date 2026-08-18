@@ -160,8 +160,8 @@ public class FormularioService {
         f.setPatente(r.getPatente());
         // Titular se adjunta automaticamente en base a la poliza/patente (no se le pide al cliente)
         f.setNombreTitularPoliza(poliza.getTitularNombre());
-        f.setDniTitularPoliza(poliza.getTitularDni());
-        f.setTipoDireccion(r.getTipoDireccion());
+        f.setDocumentoTitularPoliza(poliza.getTitularDni());
+        f.setTipoDocumento(r.getTipoDocumento());
         f.setTipoLugar(r.getTipoLugar());
         f.setTipoSiniestro(r.getTipoSiniestro());
         f.setCausaSiniestro(r.getCausaSiniestro());
@@ -239,11 +239,9 @@ public class FormularioService {
 
     private FormularioSalidaDidactica construirSalidaDidactica(FormularioRequest r) {
         FormularioSalidaDidactica f = new FormularioSalidaDidactica();
-        f.setFecha(r.getFecha());
         f.setHoraInicio(r.getHoraInicio());
         f.setHoraFin(r.getHoraFin());
         f.setNombreLugar(r.getNombreLugar());
-        f.setDireccionLugar(r.getDireccionLugar());
         f.setCantidadAlumnos(r.getCantidadAlumnos() != null ? r.getCantidadAlumnos() : 0);
         f.setCantidadDocentes(r.getCantidadDocentes() != null ? r.getCantidadDocentes() : 0);
         f.setObservaciones(r.getObservaciones());
@@ -255,12 +253,14 @@ public class FormularioService {
     // Bandeja tipo Gmail (Empleado / Admin) - seccion 5
     // =========================================================================
 
+    @Transactional(readOnly = true)
     public List<FormularioResumenResponse> bandeja(EstadoLectura estado) {
         return formularioRepository.findByEstadoLecturaOrderByFechaEnvioAsc(estado).stream()
                 .map(this::toResumen)
                 .toList();
     }
 
+    @Transactional
     public FormularioResponse obtenerYMarcarLeido(Long id, Usuario solicitante) {
         Formulario formulario = buscar(id);
         validarAcceso(formulario, solicitante);
@@ -285,6 +285,15 @@ public class FormularioService {
         return toResponse(formularioRepository.save(formulario));
     }
 
+    /** Cierra la revision de una denuncia EN_REVISION y la manda a la bandeja de Leidos. */
+    @Transactional
+    public FormularioResponse finalizarRevision(Long id, Usuario solicitante) {
+        Formulario formulario = buscar(id);
+        formulario.marcarLeido(solicitante);
+        return toResponse(formularioRepository.save(formulario));
+    }
+
+    @Transactional(readOnly = true)
     public List<FormularioResumenResponse> listarPorCliente(Long clienteId, Usuario solicitante) {
         if (solicitante.getRol() == Rol.CLIENTE && !solicitante.getId().equals(clienteId)) {
             throw new ForbiddenOperationException("No podes ver los formularios de otro cliente");
@@ -292,6 +301,7 @@ public class FormularioService {
         return formularioRepository.findByClienteId(clienteId).stream().map(this::toResumen).toList();
     }
 
+    @Transactional(readOnly = true)
     public FormularioResponse obtener(Long id, Usuario solicitante) {
         Formulario formulario = buscar(id);
         validarAcceso(formulario, solicitante);
@@ -350,7 +360,7 @@ public class FormularioService {
 
         if (f instanceof FormularioAutomotores a) {
             b.patente(a.getPatente()).nombreTitularPoliza(a.getNombreTitularPoliza())
-                    .dniTitularPoliza(a.getDniTitularPoliza()).tipoDireccion(a.getTipoDireccion())
+                    .documentoTitularPoliza(a.getDocumentoTitularPoliza()).tipoDocumento(a.getTipoDocumento())
                     .tipoLugar(a.getTipoLugar()).tipoSiniestro(a.getTipoSiniestro())
                     .causaSiniestro(a.getCausaSiniestro()).destruccionTotalPosible(a.getDestruccionTotalPosible())
                     .magnitudDano(a.getMagnitudDano()).vehiculoCircula(a.getVehiculoCircula())
@@ -382,8 +392,8 @@ public class FormularioService {
                     .causaAccidente(rc.getCausaAccidente()).lugarAccidente(rc.getLugarAccidente())
                     .consecuenciasAccidente(rc.getConsecuenciasAccidente());
         } else if (f instanceof FormularioSalidaDidactica s) {
-            b.fecha(s.getFecha()).horaInicio(s.getHoraInicio()).horaFin(s.getHoraFin())
-                    .nombreLugar(s.getNombreLugar()).direccionLugar(s.getDireccionLugar())
+            b.horaInicio(s.getHoraInicio()).horaFin(s.getHoraFin())
+                    .nombreLugar(s.getNombreLugar())
                     .cantidadAlumnos(s.getCantidadAlumnos()).cantidadDocentes(s.getCantidadDocentes())
                     .observaciones(s.getObservaciones()).responsableNombreCargo(s.getResponsableNombreCargo());
         }

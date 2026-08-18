@@ -43,8 +43,8 @@ public class FormularioResponse {
     // ---- Automotores ----
     private String patente;
     private String nombreTitularPoliza;
-    private String dniTitularPoliza;
-    private String tipoDireccion;
+    private String documentoTitularPoliza;
+    private String tipoDocumento;
     private String tipoLugar;
     private String tipoSiniestro;
     private String causaSiniestro;
@@ -101,11 +101,9 @@ public class FormularioResponse {
     private String consecuenciasAccidente;
 
     // ---- Salida didactica ----
-    private LocalDate fecha;
     private LocalTime horaInicio;
     private LocalTime horaFin;
     private String nombreLugar;
-    private String direccionLugar;
     private Integer cantidadAlumnos;
     private Integer cantidadDocentes;
     private String observaciones;

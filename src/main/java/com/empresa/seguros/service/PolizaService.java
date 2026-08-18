@@ -48,15 +48,18 @@ public class PolizaService {
         return toResponse(polizaRepository.save(poliza));
     }
 
+    @Transactional(readOnly = true)
     public List<PolizaResponse> listarPorCliente(Long clienteId, Usuario solicitante) {
         validarAccesoCliente(clienteId, solicitante);
         return polizaRepository.findByClienteId(clienteId).stream().map(this::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public List<PolizaResponse> listarTodas() {
         return polizaRepository.findAll().stream().map(this::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public PolizaResponse obtener(Long id, Usuario solicitante) {
         Poliza poliza = buscar(id);
         validarAccesoCliente(poliza.getCliente().getId(), solicitante);
@@ -85,6 +88,7 @@ public class PolizaService {
         return toResponse(polizaRepository.save(poliza));
     }
 
+    @Transactional
     public PolizaResponse actualizarRutaArchivo(Long id, String ruta) {
         Poliza poliza = buscar(id);
         poliza.setRutaArchivoPdf(ruta);
@@ -118,6 +122,7 @@ public class PolizaService {
     }
 
     /** Todas las patentes que aparecen en las polizas de Automotores del cliente (para el desplegable del form). */
+    @Transactional(readOnly = true)
     public List<PolizaResponse> listarPolizasAutomotores(Long clienteId) {
         return polizaRepository.findByClienteIdAndTipoPoliza(clienteId, TipoPoliza.AUTOMOTORES)
                 .stream().map(this::toResponse).toList();

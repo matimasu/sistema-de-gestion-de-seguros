@@ -100,6 +100,7 @@ public class ArchivoAdjuntoService {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ") + "\"";
     }
 
+    @Transactional(readOnly = true)
     public List<ArchivoAdjuntoResponse> listarPorEntidad(TipoEntidadArchivo tipoEntidad, Long entidadId) {
         return archivoAdjuntoRepository.findByTipoEntidadAndEntidadId(tipoEntidad, entidadId)
                 .stream().map(this::toResponse).toList();

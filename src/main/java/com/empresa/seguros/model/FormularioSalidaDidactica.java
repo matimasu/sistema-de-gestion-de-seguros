@@ -9,7 +9,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Entity
@@ -20,9 +19,6 @@ import java.time.LocalTime;
 @AllArgsConstructor
 public class FormularioSalidaDidactica extends Formulario {
 
-    @Column(name = "fecha")
-    private LocalDate fecha;
-
     @Column(name = "hora_inicio")
     private LocalTime horaInicio;
 
@@ -31,9 +27,6 @@ public class FormularioSalidaDidactica extends Formulario {
 
     @Column(name = "nombre_lugar", length = 255)
     private String nombreLugar;
-
-    @Column(name = "direccion_lugar", length = 255)
-    private String direccionLugar;
 
     @Column(name = "cantidad_alumnos")
     private int cantidadAlumnos;

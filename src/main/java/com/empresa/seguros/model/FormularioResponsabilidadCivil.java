@@ -19,6 +19,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class FormularioResponsabilidadCivil extends Formulario {
 
+
     @Column(name = "causa_siniestro", length = 50)
     private String causaSiniestro; // danios_lesiones / danios_materiales
 

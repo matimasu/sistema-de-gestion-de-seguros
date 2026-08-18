@@ -16,6 +16,8 @@ import lombok.Setter;
 @AllArgsConstructor
 public class FormularioCristales extends Formulario {
 
+    
+
     @Column(name = "causa_siniestro", length = 100)
     private String causaSiniestro;
 

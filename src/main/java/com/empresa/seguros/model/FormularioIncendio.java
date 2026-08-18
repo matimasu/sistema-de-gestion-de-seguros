@@ -18,4 +18,5 @@ public class FormularioIncendio extends Formulario {
 
     @Column(name = "causa_siniestro", length = 100)
     private String causaSiniestro; // contenido, daños de la naturaleza, edificio, falta de frío, granizo, impacto de vehículo, rayo, seguro técnico, vandalismo
+
 }

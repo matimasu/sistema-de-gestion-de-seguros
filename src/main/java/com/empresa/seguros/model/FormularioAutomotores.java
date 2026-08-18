@@ -30,11 +30,11 @@ public class FormularioAutomotores extends Formulario {
     @Column(name = "nombre_titular_poliza", length = 150)
     private String nombreTitularPoliza;
 
-    @Column(name = "dni_titular_poliza", length = 20)
-    private String dniTitularPoliza;
+    @Column(name = "documento_titular_poliza", length = 20)
+    private String documentoTitularPoliza;
 
-    @Column(name = "tipo_direccion", length = 50)
-    private String tipoDireccion; // autopista, avenida, bocacalle, calle, ruta, otros
+    @Column(name = "tipo_documento", length = 50)
+    private String tipoDocumento; // DNI, pasaporte, etc.
 
     @Column(name = "tipo_lugar", length = 50)
     private String tipoLugar; // playa estacionamiento / otro

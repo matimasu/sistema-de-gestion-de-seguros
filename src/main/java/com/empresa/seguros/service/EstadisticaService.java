@@ -9,6 +9,7 @@ import com.empresa.seguros.repository.FormularioRepository;
 import com.empresa.seguros.repository.PolizaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ public class EstadisticaService {
 
     private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
 
+    @Transactional(readOnly = true)
     public EstadisticasResponse calcular(LocalDate desde, LocalDate hasta, Long clienteId, String tipoSiniestro) {
         List<Formulario> formularios = formularioRepository.findAll().stream()
                 .filter(f -> desde == null || !f.getFechaEnvio().toLocalDate().isBefore(desde))

@@ -11,7 +11,7 @@ Instalá esto antes de abrir el proyecto:
 
 1. **JDK 21** — https://adoptium.net/ (elegí la versión "Temurin 21")
 2. **Maven** — no hace falta instalarlo aparte, el proyecto no incluye wrapper pero VS Code + la extensión de Java lo resuelven solos. Si preferís tenerlo en PATH: https://maven.apache.org/download.cgi
-3. **MySQL 8** corriendo en `localhost:3306` — la forma más simple es con Docker:
+3. **MySQL 8** corriendo en `localhost:3307` — la forma más simple es con Docker:
    ```bash
    docker compose up -d
    ```
@@ -57,7 +57,7 @@ Si necesitás cambiar algo, seteá estas variables de entorno antes de correr la
 | Variable | Default | Uso |
 |---|---|---|
 | `DB_HOST` | `localhost` | Host de MySQL |
-| `DB_PORT` | `3306` | Puerto de MySQL |
+| `DB_PORT` | `3307` | Puerto de MySQL |
 | `DB_NAME` | `siniestros_db` | Nombre de la base (se crea sola si no existe) |
 | `DB_USER` | `root` | Usuario de MySQL |
 | `DB_PASSWORD` | `root` | Password de MySQL |

@@ -124,6 +124,14 @@ public class FormularioController {
         return ResponseEntity.ok(formularioService.marcarRevision(id));
     }
 
+    @PutMapping("/{id}/finalizar-revision")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
+    @Operation(summary = "Cierra la revision de una denuncia EN_REVISION y la manda a Leidos")
+    public ResponseEntity<FormularioResponse> finalizarRevision(@PathVariable Long id,
+                                                                   @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(formularioService.finalizarRevision(id, usuario));
+    }
+
     private void validarClientePropioOStaff(Long clienteId, Usuario usuario) {
         boolean esStaff = usuario.getRol().name().equals("ADMINISTRADOR") || usuario.getRol().name().equals("EMPLEADO");
         if (!esStaff && !usuario.getId().equals(clienteId)) {

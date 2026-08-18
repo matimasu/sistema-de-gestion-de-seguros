@@ -56,6 +56,9 @@ public class AuthService {
         if (!jwtService.isTokenValid(request.getRefreshToken(), usuario)) {
             throw new BadCredentialsException("Refresh token invalido o expirado");
         }
+        if (!usuario.isActivo()) {
+            throw new BadCredentialsException("Usuario inactivo");
+        }
 
         String accessToken = jwtService.generateAccessToken(usuario, usuario.getId(), usuario.getRol().name());
 
