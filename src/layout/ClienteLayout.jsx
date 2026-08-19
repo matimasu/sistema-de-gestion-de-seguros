@@ -1,12 +1,13 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { initials } from '../utils/format';
+import { Icon } from '../components/ui';
 
 const NAV_ITEMS = [
-  { to: '/panel-cliente', label: 'Mis pólizas', icon: '📄', end: true },
-  { to: '/panel-cliente/nueva-denuncia', label: 'Enviar denuncia', icon: '📝' },
-  { to: '/panel-cliente/denuncias', label: 'Mis denuncias', icon: '📬' },
-  { to: '/panel-cliente/cuenta', label: 'Mi cuenta', icon: '🔒' },
+  { to: '/panel-cliente', label: 'Mis pólizas', icon: Icon.FileText, end: true },
+  { to: '/panel-cliente/nueva-denuncia', label: 'Enviar denuncia', icon: Icon.Send },
+  { to: '/panel-cliente/denuncias', label: 'Mis denuncias', icon: Icon.ClipboardList },
+  { to: '/panel-cliente/cuenta', label: 'Mi cuenta', icon: Icon.Lock },
 ];
 
 /** Layout del "panel del cliente": ver/descargar pólizas, enviar y ver sus denuncias, cambiar clave. */
@@ -23,8 +24,11 @@ export default function ClienteLayout() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="tag">Productora de seguros</span>
-          <span className="name">Expediente</span>
+          <div className="brand-mark" aria-hidden="true">MA</div>
+          <div>
+            <span className="tag">Mariela Alegre</span>
+            <span className="name">Portal Web</span>
+          </div>
         </div>
 
         <nav className="sidebar-nav">
@@ -35,7 +39,9 @@ export default function ClienteLayout() {
               end={item.end}
               className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span>{item.icon}</span>
+              <span className="nav-icon">
+                <item.icon />
+              </span>
               {item.label}
             </NavLink>
           ))}

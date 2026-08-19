@@ -2,13 +2,14 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../utils/constants';
 import { initials } from '../utils/format';
+import { Icon } from '../components/ui';
 
 const NAV_ITEMS = [
-  { to: '/bandeja', label: 'Bandeja de siniestros', icon: '📥' },
-  { to: '/clientes', label: 'Clientes', icon: '🗂️' },
-  { to: '/polizas', label: 'Pólizas', icon: '📄' },
-  { to: '/estadisticas', label: 'Estadísticas', icon: '📊', adminOnly: true },
-  { to: '/empleados', label: 'Empleados', icon: '🧑‍💼', adminOnly: true },
+  { to: '/bandeja', label: 'Bandeja de siniestros', icon: Icon.Inbox },
+  { to: '/clientes', label: 'Clientes', icon: Icon.Folder },
+  { to: '/polizas', label: 'Pólizas', icon: Icon.FileText },
+  { to: '/estadisticas', label: 'Estadísticas', icon: Icon.BarChart, adminOnly: true },
+  { to: '/empleados', label: 'Empleados', icon: Icon.Users, adminOnly: true },
 ];
 
 export default function AppLayout() {
@@ -26,15 +27,20 @@ export default function AppLayout() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="tag">Productora de seguros</span>
-          <span className="name">Expediente</span>
+          <div className="brand-mark" aria-hidden="true">MA</div>
+          <div>
+            <span className="tag">Mariela Alegre</span>
+            <span className="name">Portal Web</span>
+          </div>
         </div>
 
         <nav className="sidebar-nav">
           {visibleItems.map((item) =>
             item.soon ? (
               <span key={item.to} className="sidebar-link disabled">
-                <span>{item.icon}</span>
+                <span className="nav-icon">
+                  <item.icon />
+                </span>
                 {item.label}
                 <span className="soon">Próx.</span>
               </span>
@@ -44,7 +50,9 @@ export default function AppLayout() {
                 to={item.to}
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
               >
-                <span>{item.icon}</span>
+                <span className="nav-icon">
+                  <item.icon />
+                </span>
                 {item.label}
               </NavLink>
             )

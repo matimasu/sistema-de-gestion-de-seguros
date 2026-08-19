@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { listarEmpleados, desactivarEmpleado } from '../../api/empleados';
 import { apiErrorMessage } from '../../api/client';
-import { Loading, EmptyState, Badge, Button } from '../../components/ui';
-import { formatDateTime } from '../../utils/format';
+import { Loading, EmptyState, Badge, Button, Icon } from '../../components/ui';
+import { formatDateTime, initials } from '../../utils/format';
 import EmpleadoFormModal from './EmpleadoFormModal';
 
 export default function Empleados() {
@@ -51,7 +51,7 @@ export default function Empleados() {
         {loading && <Loading label="Cargando empleados" />}
         {!loading && error && <div className="banner-error" style={{ margin: 18 }}>{error}</div>}
         {!loading && !error && empleados.length === 0 && (
-          <EmptyState icon="🧑‍💼" title="Todavía no hay empleados cargados" />
+          <EmptyState icon={<Icon.Users width={26} height={26} />} title="Todavía no hay empleados cargados" />
         )}
 
         {!loading && !error && empleados.length > 0 && (
@@ -69,7 +69,12 @@ export default function Empleados() {
             <tbody>
               {empleados.map((emp) => (
                 <tr key={emp.id} className="no-hover">
-                  <td style={{ fontWeight: 600 }}>{emp.email}</td>
+                  <td>
+                    <div className="row-client">
+                      <span className="row-avatar">{initials(emp.email)}</span>
+                      <span style={{ fontWeight: 600 }}>{emp.email}</span>
+                    </div>
+                  </td>
                   <td className="mono">{emp.legajo || '—'}</td>
                   <td>{emp.telefono || '—'}</td>
                   <td className="mono">{formatDateTime(emp.fechaAlta)}</td>

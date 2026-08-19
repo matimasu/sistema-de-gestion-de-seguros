@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { obtenerEstadisticas } from '../../api/estadisticas';
 import { apiErrorMessage } from '../../api/client';
-import { Loading, EmptyState } from '../../components/ui';
+import { Loading, EmptyState, Icon } from '../../components/ui';
 import { TIPOS_FORMULARIO } from '../../utils/constants';
-import { formatDate } from '../../utils/format';
+import { formatDate, initials } from '../../utils/format';
 
 export default function Estadisticas() {
   const [filtros, setFiltros] = useState({ desde: '', hasta: '', clienteId: '', tipoSiniestro: '' });
@@ -37,7 +37,7 @@ export default function Estadisticas() {
       </div>
 
       <form className="card" onSubmit={handleFiltrar} style={{ marginBottom: 20 }}>
-        <div className="filters-bar">
+        <div className="filters-bar" data-tone="teal">
           <div className="field">
             <label>Desde</label>
             <input
@@ -102,13 +102,15 @@ export default function Estadisticas() {
             <div className="card card-pad">
               <div className="section-label" style={{ marginTop: 0 }}>Denuncias por tipo de siniestro</div>
               {Object.keys(data.formulariosPorTipo || {}).length === 0 ? (
-                <EmptyState icon="📊" title="Sin datos" subtitle="No hay denuncias en el rango seleccionado." />
+                <EmptyState icon={<Icon.BarChart width={26} height={26} />} title="Sin datos" subtitle="No hay denuncias en el rango seleccionado." />
               ) : (
                 <table className="ledger-table">
                   <tbody>
                     {Object.entries(data.formulariosPorTipo).map(([tipo, cant]) => (
                       <tr className="no-hover" key={tipo}>
-                        <td>{TIPOS_FORMULARIO[tipo] || tipo}</td>
+                        <td>
+                          <span className="tag-chip">{TIPOS_FORMULARIO[tipo] || tipo}</span>
+                        </td>
                         <td className="mono" style={{ textAlign: 'right' }}>{cant}</td>
                       </tr>
                     ))}
@@ -126,7 +128,12 @@ export default function Estadisticas() {
                   <tbody>
                     {data.rankingClientes.map((c) => (
                       <tr className="no-hover" key={c.clienteId}>
-                        <td>{c.clienteNombre}</td>
+                        <td>
+                          <div className="row-client">
+                            <span className="row-avatar">{initials(c.clienteNombre)}</span>
+                            {c.clienteNombre}
+                          </div>
+                        </td>
                         <td className="mono" style={{ textAlign: 'right' }}>{c.cantidadFormularios}</td>
                       </tr>
                     ))}
@@ -151,7 +158,12 @@ export default function Estadisticas() {
                   <tbody>
                     {data.tiempoPromedioLecturaPorEmpleado.map((t) => (
                       <tr className="no-hover" key={t.empleadoId}>
-                        <td>{t.empleadoEmail}</td>
+                        <td>
+                          <div className="row-client">
+                            <span className="row-avatar">{initials(t.empleadoEmail)}</span>
+                            {t.empleadoEmail}
+                          </div>
+                        </td>
                         <td className="mono">{t.cantidadLeidos}</td>
                         <td className="mono">{t.promedioMinutos} min</td>
                       </tr>
@@ -164,7 +176,7 @@ export default function Estadisticas() {
             <div className="card card-pad">
               <div className="section-label" style={{ marginTop: 0 }}>Pólizas próximas a vencer (30 días)</div>
               {(data.polizasProximasAVencer || []).length === 0 ? (
-                <EmptyState icon="📄" title="Sin datos" subtitle="No hay pólizas próximas a vencer." />
+                <EmptyState icon={<Icon.FileText width={26} height={26} />} title="Sin datos" subtitle="No hay pólizas próximas a vencer." />
               ) : (
                 <table className="ledger-table">
                   <thead>
@@ -178,7 +190,12 @@ export default function Estadisticas() {
                     {data.polizasProximasAVencer.map((p) => (
                       <tr className="no-hover" key={p.polizaId}>
                         <td className="mono">{p.numeroPoliza}</td>
-                        <td>{p.clienteNombre}</td>
+                        <td>
+                          <div className="row-client">
+                            <span className="row-avatar">{initials(p.clienteNombre)}</span>
+                            {p.clienteNombre}
+                          </div>
+                        </td>
                         <td className="mono">{formatDate(p.fechaFin)}</td>
                       </tr>
                     ))}

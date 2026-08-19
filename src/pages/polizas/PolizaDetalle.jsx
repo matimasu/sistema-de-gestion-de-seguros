@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listarArchivosPoliza, obtenerPoliza, subirArchivoPoliza } from '../../api/polizas';
-import { validarArchivo } from '../../api/archivos';
 import { API_URL, apiErrorMessage } from '../../api/client';
 import { Badge, Button, Loading } from '../../components/ui';
+import ValidarArchivoModal from '../../components/ValidarArchivoModal';
 import { TIPOS_POLIZA } from '../../utils/constants';
 import { formatDate } from '../../utils/format';
 
@@ -17,6 +17,7 @@ export default function PolizaDetalle() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [uploadError, setUploadError] = useState('');
+  const [archivoAValidar, setArchivoAValidar] = useState(null);
 
   function cargar() {
     setLoading(true);
@@ -39,6 +40,7 @@ export default function PolizaDetalle() {
     try {
       const nuevo = await subirArchivoPoliza(id, file);
       setArchivos((prev) => [...prev, nuevo]);
+      if (!nuevo.validado) setArchivoAValidar(nuevo);
     } catch (err) {
       setUploadError(apiErrorMessage(err, 'No se pudo subir el archivo'));
     } finally {
@@ -47,13 +49,9 @@ export default function PolizaDetalle() {
   }
 
   /** Pantalla de "revisar y validar" (sección 6): confirmación final de Empleado/Admin. */
-  async function handleValidar(archivoId) {
-    try {
-      const actualizado = await validarArchivo(archivoId, true);
-      setArchivos((prev) => prev.map((a) => (a.id === archivoId ? actualizado : a)));
-    } catch (err) {
-      setUploadError(apiErrorMessage(err, 'No se pudo validar el archivo'));
-    }
+  function handleValidado(actualizado) {
+    setArchivos((prev) => prev.map((a) => (a.id === actualizado.id ? actualizado : a)));
+    setArchivoAValidar(null);
   }
 
   if (loading) return <Loading label="Cargando póliza" />;
@@ -118,8 +116,8 @@ export default function PolizaDetalle() {
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <Badge tone={a.validado ? 'teal' : 'amber'}>{a.validado ? 'Validado' : 'Sin validar'}</Badge>
               {!a.validado && (
-                <Button tone="ghost" size="sm" onClick={() => handleValidar(a.id)}>
-                  Validar
+                <Button tone="ghost" size="sm" onClick={() => setArchivoAValidar(a)}>
+                  Revisar y validar
                 </Button>
               )}
             </div>
@@ -127,13 +125,24 @@ export default function PolizaDetalle() {
         ))}
 
         <div style={{ marginTop: 14 }}>
-          <input ref={fileInputRef} type="file" onChange={handleUpload} style={{ display: 'none' }} />
+          <input ref={fileInputRef} type="file" accept="application/pdf" onChange={handleUpload} style={{ display: 'none' }} />
           <Button tone="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-            + Subir PDF / archivo de la póliza
+            + Subir PDF de la póliza
           </Button>
+          <p className="sub" style={{ marginTop: 8 }}>
+            El sistema analiza el PDF y extrae los datos automáticamente; después podés revisarlos y corregirlos antes de validar.
+          </p>
           {uploadError && <div className="banner-error" style={{ marginTop: 10 }}>{uploadError}</div>}
         </div>
       </div>
+
+      {archivoAValidar && (
+        <ValidarArchivoModal
+          archivo={archivoAValidar}
+          onClose={() => setArchivoAValidar(null)}
+          onValidado={handleValidado}
+        />
+      )}
     </div>
   );
 }

@@ -28,11 +28,13 @@ export default function Login() {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <span className="auth-eyebrow">Productora de seguros</span>
-        <h1>Ingresar al expediente</h1>
+        <div className="brand-mark auth-mark" aria-hidden="true">MA</div>
+        <h1>Mariela Alegre</h1>
+        <h2>Productores Asesores de Seguros</h2>
 
         {error && <div className="auth-error">{error}</div>}
 
+        <span className="auth-eyebrow">Inicio de sesión</span>
         <div className="field" style={{ marginBottom: 14 }}>
           <label htmlFor="email">Email</label>
           <input

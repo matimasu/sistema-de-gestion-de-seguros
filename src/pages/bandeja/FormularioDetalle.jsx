@@ -8,9 +8,8 @@ import {
   obtenerFormulario,
   subirArchivoFormulario,
 } from '../../api/formularios';
-import { validarArchivo } from '../../api/archivos';
 import { API_URL, apiErrorMessage } from '../../api/client';
-import { Badge, EstadoBadge, Loading, Button } from '../../components/ui';
+import { EstadoBadge, Loading, Button } from '../../components/ui';
 import { ESTADOS_LECTURA, TIPOS_FORMULARIO } from '../../utils/constants';
 import { formatDateTime } from '../../utils/format';
 import { getSecciones } from './formularioFields';
@@ -91,16 +90,6 @@ export default function FormularioDetalle() {
     }
   }
 
-  /** Pantalla de "revisar y validar" (sección 6): confirmación final de Empleado/Admin. */
-  async function handleValidar(archivoId) {
-    try {
-      const actualizado = await validarArchivo(archivoId, true);
-      setArchivos((prev) => prev.map((a) => (a.id === archivoId ? actualizado : a)));
-    } catch (err) {
-      setUploadError(apiErrorMessage(err, 'No se pudo validar el archivo'));
-    }
-  }
-
   if (loading) return <Loading label="Cargando formulario" />;
   if (error) return <div className="banner-error">{error}</div>;
   if (!formulario) return null;
@@ -170,14 +159,6 @@ export default function FormularioDetalle() {
             <a href={`${API_URL}${a.url}`} target="_blank" rel="noreferrer">
               {a.nombreOriginal}
             </a>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <Badge tone={a.validado ? 'teal' : 'amber'}>{a.validado ? 'Validado' : 'Sin validar'}</Badge>
-              {!a.validado && (
-                <Button tone="ghost" size="sm" onClick={() => handleValidar(a.id)}>
-                  Validar
-                </Button>
-              )}
-            </div>
           </div>
         ))}
 

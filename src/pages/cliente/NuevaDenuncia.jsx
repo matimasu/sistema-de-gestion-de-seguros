@@ -4,7 +4,7 @@ import { crearFormulario, formulariosDisponibles, subirArchivoFormulario } from 
 import { listarPolizasAutomotoresPorCliente } from '../../api/polizas';
 import { apiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { Button, DynamicField, Loading } from '../../components/ui';
+import { Button, DynamicField, Loading, Modal, Spinner } from '../../components/ui';
 import { TIPOS_FORMULARIO } from '../../utils/constants';
 import { DEFAULT_FORM, getGruposEditables } from './formularioSchema';
 
@@ -25,6 +25,7 @@ export default function NuevaDenuncia() {
   const [archivos, setArchivos] = useState([]);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [denunciaCreada, setDenunciaCreada] = useState(null);
   const [subiendoArchivos, setSubiendoArchivos] = useState(false);
   const [uploadWarning, setUploadWarning] = useState('');
 
@@ -42,6 +43,7 @@ export default function NuevaDenuncia() {
     setArchivos([]);
     setError('');
     setEnviado(false);
+    setDenunciaCreada(null);
     setUploadWarning('');
     if (tipo === 'AUTOMOTORES') {
       listarPolizasAutomotoresPorCliente(user.id)
@@ -101,7 +103,7 @@ export default function NuevaDenuncia() {
       }
 
       setEnviado(true);
-      setTimeout(() => navigate(`/panel-cliente/denuncias/${creado.id}`), 900);
+      setDenunciaCreada(creado);
     } catch (err) {
       setError(apiErrorMessage(err, 'No se pudo enviar la denuncia'));
     } finally {
@@ -122,7 +124,6 @@ export default function NuevaDenuncia() {
 
       {error && <div className="banner-error">{error}</div>}
       {uploadWarning && <div className="banner-error">{uploadWarning}</div>}
-      {enviado && <div className="banner-info">Denuncia enviada correctamente. Te llevamos al detalle…</div>}
 
       <div className="stat-row" style={{ marginBottom: 24 }}>
         {TIPOS.map((tipo) => {
@@ -222,10 +223,33 @@ export default function NuevaDenuncia() {
               Cancelar
             </Button>
             <Button type="submit" tone="primary" disabled={enviando}>
-              {subiendoArchivos ? 'Subiendo adjuntos…' : enviando ? 'Enviando…' : 'Enviar denuncia'}
+              {enviando ? (
+                <>
+                  <Spinner /> {subiendoArchivos ? 'Subiendo adjuntos…' : 'Enviando…'}
+                </>
+              ) : (
+                'Enviar denuncia'
+              )}
             </Button>
           </div>
         </form>
+      )}
+
+      {enviado && denunciaCreada && (
+        <Modal
+          title="¡Listo!"
+          onClose={() => navigate(`/panel-cliente/denuncias/${denunciaCreada.id}`)}
+          footer={
+            <Button
+              tone="primary"
+              onClick={() => navigate(`/panel-cliente/denuncias/${denunciaCreada.id}`)}
+            >
+              Aceptar
+            </Button>
+          }
+        >
+          <p>Denuncia de {TIPOS_FORMULARIO[tipoSeleccionado]} enviada correctamente.</p>
+        </Modal>
       )}
     </div>
   );

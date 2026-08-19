@@ -1,53 +1,76 @@
 /*
   Sistema de diseño "Expediente"
   ------------------------------------------------------------
-  Inspirado en el mundo material del negocio: carpetas de
-  papel manila, fichas de póliza, sellos de recepción y libros
-  de actas. Fondo papel frío, tinta casi-negra, y dos acentos
-  que además codifican estado (ámbar = pendiente/atención,
-  verde ficha = vigente/al día, ladrillo = vencido/rechazado).
+  Paleta seria y elegante: tinta azul-noche casi negra, papel
+  frío neutro, y acentos refinados que codifican estado
+  (oro apagado = pendiente/atención, verde azulado = vigente/al
+  día, vino = vencido/rechazado).
 */
 
 :root {
   /* Tinta */
-  --ink-900: #1c2430;
-  --ink-800: #262f3d;
-  --ink-700: #3a4453;
-  --ink-500: #5b6472;
-  --ink-300: #8b93a0;
+  --ink-950: #080b12;
+  --ink-900: #10151f;
+  --ink-800: #1b2331;
+  --ink-700: #2e3a4d;
+  --ink-600: #46536b;
+  --ink-500: #64748b;
+  --ink-300: #97a3b5;
 
   /* Papel */
   --paper-0: #ffffff;
-  --paper-50: #f5f4ef;
-  --paper-100: #ece9df;
-  --line: #dcd7c9;
-  --line-strong: #c6c0ac;
+  --paper-50: #f7f8fa;
+  --paper-100: #eceff3;
+  --line: #e2e5eb;
+  --line-strong: #ccd2dc;
 
-  /* Acento ámbar — "sello" / pendiente */
-  --amber-700: #9a5f22;
-  --amber-600: #b9752c;
-  --amber-100: #f3e3cc;
+  /* Acento oro — "sello" / pendiente */
+  --amber-700: #8a6212;
+  --amber-600: #b3841f;
+  --amber-500: #cb9a2e;
+  --amber-100: #f7edd6;
 
-  /* Acento verde ficha — vigente / ok */
-  --teal-700: #24594d;
-  --teal-600: #2f7a68;
-  --teal-100: #dcece5;
+  /* Acento verde azulado — vigente / ok */
+  --teal-700: #0e5348;
+  --teal-600: #147a68;
+  --teal-500: #1c9482;
+  --teal-100: #dbf0e9;
 
-  /* Acento ladrillo — vencido / error / a revisión */
-  --brick-700: #8f3826;
-  --brick-600: #a6412b;
-  --brick-100: #f1ded7;
+  /* Acento vino — vencido / error / a revisión */
+  --brick-700: #7c2a3a;
+  --brick-600: #a13549;
+  --brick-500: #b8495e;
+  --brick-100: #f7dfe3;
+
+  /* Gradientes de marca */
+  --grad-ink: linear-gradient(135deg, #232d3f 0%, var(--ink-900) 68%, var(--ink-950) 100%);
+  --grad-gold: linear-gradient(135deg, var(--amber-500) 0%, var(--amber-700) 100%);
+  --grad-teal: linear-gradient(135deg, var(--teal-500) 0%, var(--teal-700) 100%);
 
   /* Tipografía */
-  --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-  --font-body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
 
   /* Escala */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --shadow-card: 0 1px 2px rgba(28, 36, 48, 0.06), 0 1px 1px rgba(28, 36, 48, 0.04);
-  --shadow-pop: 0 10px 30px rgba(28, 36, 48, 0.18);
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
 
-  --sidebar-w: 232px;
+  /* Sombras — pila difusa tipo "soft UI", con luz ambiente + sombra de contacto */
+  --shadow-2xs: 0 1px 1px rgba(16, 21, 31, 0.04);
+  --shadow-xs: 0 1px 2px rgba(16, 21, 31, 0.05);
+  --shadow-sm: 0 2px 6px -2px rgba(16, 21, 31, 0.09), 0 1px 2px rgba(16, 21, 31, 0.05);
+  --shadow-card: 0 1px 2px rgba(16, 21, 31, 0.04), 0 10px 26px -14px rgba(16, 21, 31, 0.16);
+  --shadow-lift: 0 20px 44px -18px rgba(16, 21, 31, 0.26), 0 6px 14px -6px rgba(16, 21, 31, 0.14);
+  --shadow-pop: 0 30px 70px -20px rgba(8, 11, 18, 0.45), 0 10px 28px -10px rgba(8, 11, 18, 0.25);
+  --shadow-ring-amber: 0 0 0 3px color-mix(in srgb, var(--amber-600) 16%, transparent);
+
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --sidebar-w: 252px;
 }

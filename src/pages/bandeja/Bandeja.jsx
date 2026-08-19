@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { bandejaEnRevision, bandejaLeidos, bandejaPrincipal } from '../../api/formularios';
-import { FolderTabs, Loading, EmptyState, EstadoBadge } from '../../components/ui';
+import { FolderTabs, Loading, EmptyState, EstadoBadge, Icon } from '../../components/ui';
 import { apiErrorMessage } from '../../api/client';
 import { ESTADOS_LECTURA, TIPOS_FORMULARIO } from '../../utils/constants';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, initials } from '../../utils/format';
 
 const TABS = [
-  { key: 'NO_LEIDO', label: 'Principal', fetcher: bandejaPrincipal, stripe: 'amber' },
-  { key: 'LEIDO', label: 'Leídos', fetcher: bandejaLeidos, stripe: 'muted' },
-  { key: 'EN_REVISION', label: 'A revisión', fetcher: bandejaEnRevision, stripe: 'brick' },
+  { key: 'NO_LEIDO', label: 'Principal', fetcher: bandejaPrincipal, stripe: 'amber', tone: 'amber', icon: Icon.Inbox },
+  { key: 'LEIDO', label: 'Leídos', fetcher: bandejaLeidos, stripe: 'muted', tone: 'teal', icon: Icon.Eye },
+  { key: 'EN_REVISION', label: 'A revisión', fetcher: bandejaEnRevision, stripe: 'brick', tone: 'brick', icon: Icon.AlertTriangle },
 ];
 
 export default function Bandeja() {
@@ -67,22 +67,27 @@ export default function Bandeja() {
         tabs={TABS.map((t) => ({
           key: t.key,
           label: t.label,
+          tone: t.tone,
+          icon: t.icon,
           count: t.key === activeTab ? filtered.length : undefined,
         }))}
         active={activeTab}
         onChange={(key) => setParams({ vista: key })}
       />
 
-      <div className="tab-panel">
-        <div className="filters-bar">
-          <div className="field">
+      <div className="tab-panel" data-tone={tab.tone}>
+        <div className="filters-bar" data-tone={tab.tone}>
+          <div className="field field-search">
             <label>Cliente</label>
-            <input
-              type="text"
-              placeholder="Buscar por nombre…"
-              value={filtroCliente}
-              onChange={(e) => setFiltroCliente(e.target.value)}
-            />
+            <div className="input-icon">
+              <Icon.Search />
+              <input
+                type="text"
+                placeholder="Buscar por nombre…"
+                value={filtroCliente}
+                onChange={(e) => setFiltroCliente(e.target.value)}
+              />
+            </div>
           </div>
           <div className="field">
             <label>Tipo de formulario</label>
@@ -114,7 +119,7 @@ export default function Bandeja() {
 
         {!loading && !error && filtered.length === 0 && (
           <EmptyState
-            icon="📭"
+            icon={<Icon.Inbox width={26} height={26} />}
             title="No hay formularios acá"
             subtitle="No se encontraron denuncias que coincidan con los filtros aplicados."
           />
@@ -135,13 +140,25 @@ export default function Bandeja() {
             </thead>
             <tbody>
               {filtered.map((f) => (
-                <tr key={f.id} onClick={() => navigate(`/bandeja/${f.id}`)}>
+                <tr key={f.id} data-tone={tab.tone} onClick={() => navigate(`/bandeja/${f.id}`)}>
                   <td className="stripe">
                     <div className={`stripe-bar ${tab.stripe}`} />
                   </td>
-                  <td style={{ fontWeight: 600 }}>{f.clienteNombre}</td>
-                  <td>{TIPOS_FORMULARIO[f.tipoFormulario] || f.tipoFormulario}</td>
-                  <td>{[f.localidad, f.provincia].filter(Boolean).join(', ') || '—'}</td>
+                  <td>
+                    <div className="row-client">
+                      <span className="row-avatar">{initials(f.clienteNombre)}</span>
+                      <span style={{ fontWeight: 600 }}>{f.clienteNombre}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span className="tag-chip">{TIPOS_FORMULARIO[f.tipoFormulario] || f.tipoFormulario}</span>
+                  </td>
+                  <td>
+                    <span className="row-location">
+                      <Icon.MapPin />
+                      {[f.localidad, f.provincia].filter(Boolean).join(', ') || '—'}
+                    </span>
+                  </td>
                   <td className="mono">{formatDateTime(f.fechaEnvio)}</td>
                   <td>
                     <EstadoBadge estado={f.estadoLectura} config={ESTADOS_LECTURA} />

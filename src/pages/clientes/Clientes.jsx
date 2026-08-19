@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listarClientes } from '../../api/clientes';
 import { apiErrorMessage } from '../../api/client';
-import { Loading, EmptyState, Badge, Button } from '../../components/ui';
+import { Loading, EmptyState, Badge, Button, Icon } from '../../components/ui';
 import { TIPOS_CLIENTE } from '../../utils/constants';
+import { initials } from '../../utils/format';
 import ClienteFormModal from './ClienteFormModal';
 
 export default function Clientes() {
@@ -61,15 +62,18 @@ export default function Clientes() {
       </div>
 
       <div className="card">
-        <div className="filters-bar">
-          <div className="field">
+        <div className="filters-bar" data-tone="ink">
+          <div className="field field-search">
             <label>Buscar</label>
-            <input
-              type="text"
-              placeholder="Nombre, email, DNI o CUIT…"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
+            <div className="input-icon">
+              <Icon.Search />
+              <input
+                type="text"
+                placeholder="Nombre, email, DNI o CUIT…"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+            </div>
           </div>
           <div className="field">
             <label>Tipo</label>
@@ -91,7 +95,7 @@ export default function Clientes() {
         {loading && <Loading label="Cargando clientes" />}
         {!loading && error && <div className="banner-error" style={{ margin: 18 }}>{error}</div>}
         {!loading && !error && filtrados.length === 0 && (
-          <EmptyState icon="🗂️" title="Sin resultados" subtitle="No hay clientes que coincidan con la búsqueda." />
+          <EmptyState icon={<Icon.Folder width={26} height={26} />} title="Sin resultados" subtitle="No hay clientes que coincidan con la búsqueda." />
         )}
 
         {!loading && !error && filtrados.length > 0 && (
@@ -108,15 +112,22 @@ export default function Clientes() {
             <tbody>
               {filtrados.map((c) => (
                 <tr key={c.id} onClick={() => navigate(`/clientes/${c.id}`)}>
-                  <td style={{ fontWeight: 600 }}>
-                    {nombreCliente(c)}
-                    {c.esColegio && (
-                      <Badge tone="amber" style={{ marginLeft: 8 }}>
-                        Colegio
-                      </Badge>
-                    )}
+                  <td>
+                    <div className="row-client">
+                      <span className="row-avatar">{initials(nombreCliente(c))}</span>
+                      <span style={{ fontWeight: 600 }}>
+                        {nombreCliente(c)}
+                        {c.esColegio && (
+                          <Badge tone="amber" style={{ marginLeft: 8 }}>
+                            Colegio
+                          </Badge>
+                        )}
+                      </span>
+                    </div>
                   </td>
-                  <td>{TIPOS_CLIENTE[c.tipoCliente]}</td>
+                  <td>
+                    <span className="tag-chip">{TIPOS_CLIENTE[c.tipoCliente]}</span>
+                  </td>
                   <td>{c.email}</td>
                   <td className="mono">{c.dni || c.cuit || '—'}</td>
                   <td>
