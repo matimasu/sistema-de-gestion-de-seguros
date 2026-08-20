@@ -1,0 +1,127 @@
+### Variables
+@baseUrl = http://localhost:8080
+@contentType = application/json
+
+### 1) Login con el admin inicial (ver consola al arrancar / application.yml -> app.admin-seed)
+# POST {{baseUrl}}/api/auth/login
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "email": "admin@productora.com",
+  "password": "Admin1234!"
+}
+
+### Guardar el accessToken de la respuesta anterior y pegarlo aca abajo:
+@token = PEGAR_ACCESS_TOKEN_ACA
+
+### 2) Crear un Empleado (solo Admin)
+POST {{baseUrl}}/api/empleados
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "email": "empleado1@productora.com",
+  "password": "Empleado1234!",
+  "telefono": "1122334455",
+  "legajo": "EMP-001"
+}
+
+### 3) Crear un Cliente Persona
+POST {{baseUrl}}/api/clientes
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "email": "cliente1@mail.com",
+  "password": "Cliente1234!",
+  "telefono": "1155667788",
+  "tipoCliente": "PERSONA",
+  "dni": "30111222",
+  "nombre": "Juan",
+  "apellido": "Perez",
+  "fechaNacimiento": "1990-05-10"
+}
+
+### 4) Crear un Cliente Empresa (colegio)
+POST {{baseUrl}}/api/clientes
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "email": "colegio1@mail.com",
+  "password": "Colegio1234!",
+  "tipoCliente": "EMPRESA",
+  "razonSocial": "Instituto San Martin",
+  "cuit": "30712345678",
+  "esColegio": true
+}
+
+### 5) Crear una Poliza de Automotores para el cliente 2 (ajustar clienteId)
+POST {{baseUrl}}/api/polizas
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "clienteId": 2,
+  "numeroPoliza": "AUTO-0001",
+  "tipoPoliza": "AUTOMOTORES",
+  "fechaInicio": "2026-01-01",
+  "fechaFin": "2026-12-31",
+  "patente": "AB123CD",
+  "titularNombre": "Juan Perez",
+  "titularDni": "30111222"
+}
+
+### 6) Ver formularios disponibles para el cliente 2
+GET {{baseUrl}}/api/formularios/disponibles/2
+Authorization: Bearer {{token}}
+
+### 7) Enviar un formulario de Automotores
+POST {{baseUrl}}/api/formularios
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "tipoFormulario": "AUTOMOTORES",
+  "clienteId": 2,
+  "patente": "AB123CD",
+  "fechaSiniestro": "2026-06-01",
+  "horaSiniestro": "14:30:00",
+  "provincia": "Buenos Aires",
+  "localidad": "La Plata",
+  "direccion": "Calle 7 y 50",
+  "detalleHecho": "Choque leve en cruce de calles",
+  "tipoSiniestro": "choque",
+  "causaSiniestro": "choque",
+  "magnitudDano": "leve",
+  "vehiculoCircula": true,
+  "titularConducia": true,
+  "titularDenuncia": true
+}
+
+### 8) Bandeja principal (NO_LEIDO) - Empleado/Admin
+GET {{baseUrl}}/api/formularios/bandeja
+Authorization: Bearer {{token}}
+
+### 9) Ver detalle de un formulario (lo marca como LEIDO si sos Empleado/Admin)
+GET {{baseUrl}}/api/formularios/1
+Authorization: Bearer {{token}}
+
+### 9.1) Atajo para que el propio Cliente vea su historial de denuncias (requiere loguearse como Cliente)
+GET {{baseUrl}}/api/formularios/mis-formularios
+Authorization: Bearer {{token}}
+
+### 10) Estadisticas (Admin)
+GET {{baseUrl}}/api/estadisticas
+Authorization: Bearer {{token}}
+
+### 11) Cambiar mi propia contraseña
+PUT {{baseUrl}}/api/auth/me/password
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "passwordActual": "Admin1234!",
+  "passwordNueva": "NuevaPassword1234!"
+}
