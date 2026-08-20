@@ -28,7 +28,7 @@ Instalá esto antes de abrir el proyecto:
 
 ## 2. Cómo levantarlo desde VS Code
 
-1. Abrí la carpeta `siniestros-backend` en VS Code (`File > Open Folder...`).
+1. Abrí la carpeta `backend` en VS Code (`File > Open Folder...`).
 2. Esperá que la extensión de Java termine de indexar el proyecto (barra de abajo).
 3. Levantá MySQL si todavía no lo hiciste: `docker compose up -d`.
 4. Abrí `src/main/java/com/empresa/seguros/SiniestrosBackendApplication.java`.

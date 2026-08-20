@@ -19,7 +19,7 @@ lo adapto a ese estilo.
 Requisitos: **Node.js 18+**.
 
 ```bash
-cd frontend-siniestros
+cd frontend
 npm install
 cp .env.example .env    # ajustá VITE_API_URL si tu backend no corre en localhost:8080
 npm run dev
