@@ -82,7 +82,9 @@ cd backend
 mvn spring-boot:run
 ```
 
-La API queda disponible en `http://localhost:8080`. En el primer arranque se crea un usuario Administrador automáticamente; el log de consola muestra las credenciales (por default `admin@productora.com` / `Admin1234!`, configurables — ver [Variables de entorno](#variables-de-entorno)).
+La API queda disponible en `http://localhost:8080`. En el primer arranque se crea un usuario Administrador automáticamente con el email/password definidos en `ADMIN_EMAIL`/`ADMIN_PASSWORD` (ver [Variables de entorno](#variables-de-entorno)); el log de consola confirma el email creado.
+
+> **Antes de levantar el proyecto en cualquier entorno compartido o accesible desde internet**, definí `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JWT_SECRET` y las credenciales de `DB_USER`/`DB_PASSWORD` con valores propios. Los defaults del repo son solo para desarrollo local en tu máquina y no deben usarse en un despliegue real.
 
 Las tablas se crean solas en desarrollo (`ddl-auto=update`); no hace falta correr scripts SQL.
 
