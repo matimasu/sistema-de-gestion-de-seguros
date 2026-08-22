@@ -1,0 +1,54 @@
+# Configuracion para @SpringBootTest (integration tests, Fase 7). Base H2 en memoria en vez de
+# MySQL: sin Docker ni un MySQL corriendo, cada test arranca con un esquema limpio generado por
+# Hibernate directamente desde las entidades (Flyway queda deshabilitado aca; las migraciones
+# reales siguen probandose arrancando la app de verdad contra MySQL, como en las fases anteriores).
+spring:
+  application:
+    name: siniestros-backend-test
+
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  flyway:
+    enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    open-in-view: false
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+app:
+  jwt:
+    secret: secreto-de-test-no-usar-en-produccion-1234567890
+    access-token-expiration-ms: 3600000
+    refresh-token-expiration-ms: 604800000
+  storage:
+    base-path: ${java.io.tmpdir}/siniestros-test
+    polizas-subdir: polizas
+    formularios-subdir: formularios
+    max-archivos-por-entidad: 10
+  cors:
+    allowed-origins: http://localhost:5173
+  admin-seed:
+    email: admin@productora.com
+    password: Admin1234!
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+
+logging:
+  level:
+    com.empresa.seguros: INFO
+    org.springframework.security: WARN

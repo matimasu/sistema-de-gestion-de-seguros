@@ -18,7 +18,7 @@ export default function Login() {
       const session = await login(email, password);
       const dest =
         location.state?.from?.pathname ||
-        (session.user.rol === 'CLIENTE' ? '/panel-cliente' : '/bandeja');
+        (session.user.rol === 'CLIENTE' ? '/panel-cliente' : '/dashboard');
       navigate(dest, { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Email o contraseña inválidos'));

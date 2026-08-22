@@ -58,6 +58,25 @@ springdoc:
   api-docs:
     path: /v3/api-docs
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # Solo lo minimo util para operar (seccion 66, Fase 7): sin Prometheus/Grafana ni
+        # endpoints que puedan filtrar configuracion sensible (env, beans, etc.).
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Sistema de gestion de siniestros - Productora de seguros
+
 logging:
   level:
     com.empresa.seguros: DEBUG

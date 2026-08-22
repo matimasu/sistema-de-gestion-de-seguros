@@ -158,7 +158,7 @@ export default function PolizaDetalle() {
             + Adjuntar documentación
           </Button>
           <p className="sub" style={{ marginTop: 8 }}>
-            PDF, JPG o PNG. Un empleado o admin puede marcarlo como revisado desde "Revisar y validar".
+            PDF, JPG o PNG. Un empleado o admin puede marcarlo como revisado desde &quot;Revisar y validar&quot;.
           </p>
           {uploadError && <div className="banner-error" style={{ marginTop: 10 }}>{uploadError}</div>}
         </div>

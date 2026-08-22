@@ -98,7 +98,7 @@ export default function Bandeja() {
     };
   }
 
-  useEffect(cargar, [activeTab, filtroTipo, filtroEstadoOperativo, filtroCliente, filtroDesde, filtroHasta, pagina]);
+  useEffect(cargar, [tab, filtroTipo, filtroEstadoOperativo, filtroCliente, filtroDesde, filtroHasta, pagina]);
 
   async function ejecutarAccion(id, accion) {
     setAccionEnCursoId(id);

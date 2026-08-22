@@ -9,6 +9,7 @@ import com.empresa.seguros.model.Empleado;
 import com.empresa.seguros.model.Usuario;
 import com.empresa.seguros.repository.UsuarioRepository;
 import com.empresa.seguros.security.JwtService;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -49,11 +50,16 @@ public class AuthService {
     }
 
     public LoginResponse refresh(RefreshTokenRequest request) {
-        String email = jwtService.extractUsername(request.getRefreshToken());
-        Usuario usuario = usuarioRepository.findByEmail(email)
-                .orElseThrow(() -> new BadCredentialsException("Refresh token invalido"));
-
-        if (!jwtService.isTokenValid(request.getRefreshToken(), usuario)) {
+        Usuario usuario;
+        try {
+            String email = jwtService.extractUsername(request.getRefreshToken());
+            usuario = usuarioRepository.findByEmail(email)
+                    .orElseThrow(() -> new BadCredentialsException("Refresh token invalido"));
+            if (!jwtService.isTokenValid(request.getRefreshToken(), usuario)) {
+                throw new BadCredentialsException("Refresh token invalido o expirado");
+            }
+        } catch (JwtException ex) {
+            // Token expirado/malformado/con firma invalida: jjwt lanza al parsear, no al validar.
             throw new BadCredentialsException("Refresh token invalido o expirado");
         }
         if (!usuario.isActivo()) {

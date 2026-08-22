@@ -1,0 +1,13 @@
+# Resguardo a nivel raiz del monorepo — backend/ y frontend/ ya tienen su propio .gitignore
+# mas especifico; esto cubre variables de entorno y archivos de SO/IDE que podrian aparecer
+# sueltos en la raiz.
+.env
+.env.*
+!.env.example
+!*/.env.example
+
+.DS_Store
+Thumbs.db
+
+.vscode/settings.json
+.idea/

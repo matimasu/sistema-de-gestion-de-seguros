@@ -141,7 +141,7 @@ export default function ClienteFormModal({ onClose, onCreated }) {
                   onChange={(e) => set('esColegio', e.target.checked)}
                 />
                 <label htmlFor="es-colegio">
-                  Es colegio (habilita el formulario de "Aviso de salida didáctica" si además tiene
+                  Es colegio (habilita el formulario de &quot;Aviso de salida didáctica&quot; si además tiene
                   una póliza de Responsabilidad Civil vigente)
                 </label>
               </div>

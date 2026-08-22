@@ -74,7 +74,7 @@ export default function ArchivoPreviewModal({ archivo, onClose }) {
       )}
 
       {!loading && !error && !esPdf && !esImagen && (
-        <p className="sub">No hay vista previa disponible para este tipo de archivo. Usá "Descargar".</p>
+        <p className="sub">No hay vista previa disponible para este tipo de archivo. Usá &quot;Descargar&quot;.</p>
       )}
     </Modal>
   );

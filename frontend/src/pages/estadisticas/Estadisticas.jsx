@@ -39,6 +39,9 @@ export default function Estadisticas() {
       .finally(() => setLoading(false));
   }
 
+  // Solo se carga al montar: los filtros se aplican al tocar "Aplicar filtros" (handleFiltrar),
+  // no en cada tecleo, asi que `filtros` deliberadamente no va en las dependencias.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(cargar, []);
 
   function handleFiltrar(e) {
