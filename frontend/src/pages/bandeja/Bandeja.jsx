@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   bandejaEnRevision,
   bandejaLeidos,
+  bandejaPorEstadoOperativo,
   bandejaPrincipal,
   cambiarEstadoFormulario,
   finalizarRevision,
@@ -16,10 +17,21 @@ import { formatDateTime, initials } from '../../utils/format';
 
 const PAGE_SIZE = 25;
 
+function porOperativo(estadoOperativo) {
+  return (params) => bandejaPorEstadoOperativo({ ...params, estadoOperativo });
+}
+
+// Las primeras 3 pestañas son por estado de LECTURA (¿lo abrió un empleado?); las últimas 4 son
+// por estado OPERATIVO del siniestro (¿en qué etapa del trámite está?) — son dimensiones
+// independientes (sección 5 del informe), por eso conviven acá sin pisarse.
 const TABS = [
   { key: 'NO_LEIDO', label: 'Principal', fetcher: bandejaPrincipal, stripe: 'amber', tone: 'amber', icon: Icon.Inbox },
   { key: 'LEIDO', label: 'Leídos', fetcher: bandejaLeidos, stripe: 'muted', tone: 'teal', icon: Icon.Eye },
   { key: 'EN_REVISION', label: 'A revisión', fetcher: bandejaEnRevision, stripe: 'brick', tone: 'brick', icon: Icon.AlertTriangle },
+  { key: 'EN_ANALISIS', label: 'En análisis', fetcher: porOperativo('EN_ANALISIS'), stripe: 'amber', tone: 'amber', icon: Icon.Search, porOperativo: true },
+  { key: 'DOCUMENTACION_SOLICITADA', label: 'Información solicitada', fetcher: porOperativo('DOCUMENTACION_SOLICITADA'), stripe: 'brick', tone: 'brick', icon: Icon.ClipboardList, porOperativo: true },
+  { key: 'RECHAZADO', label: 'Rechazados', fetcher: porOperativo('RECHAZADO'), stripe: 'brick', tone: 'brick', icon: Icon.AlertTriangle, porOperativo: true },
+  { key: 'RESUELTO', label: 'Resueltos', fetcher: porOperativo('RESUELTO'), stripe: 'teal', tone: 'teal', icon: Icon.Check, porOperativo: true },
 ];
 
 export default function Bandeja() {
@@ -165,17 +177,19 @@ export default function Bandeja() {
               ))}
             </select>
           </div>
-          <div className="field">
-            <label>Estado operativo</label>
-            <select value={filtroEstadoOperativo} onChange={(e) => actualizarFiltro('estadoOperativo', e.target.value)}>
-              <option value="">Todos</option>
-              {Object.entries(ESTADOS_OPERATIVOS).map(([key, meta]) => (
-                <option key={key} value={key}>
-                  {meta.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {!tab.porOperativo && (
+            <div className="field">
+              <label>Estado operativo</label>
+              <select value={filtroEstadoOperativo} onChange={(e) => actualizarFiltro('estadoOperativo', e.target.value)}>
+                <option value="">Todos</option>
+                {Object.entries(ESTADOS_OPERATIVOS).map(([key, meta]) => (
+                  <option key={key} value={key}>
+                    {meta.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="field">
             <label>Enviado desde</label>
             <input type="date" value={filtroDesde} onChange={(e) => actualizarFiltro('desde', e.target.value)} />

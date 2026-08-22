@@ -13,6 +13,7 @@ import com.empresa.seguros.model.enums.TipoCliente;
 import com.empresa.seguros.repository.ClienteRepository;
 import com.empresa.seguros.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +63,15 @@ public class ClienteService {
         cliente.setRol(Rol.CLIENTE);
         cliente.setActivo(true);
 
-        Cliente guardado = clienteRepository.save(cliente);
+        Cliente guardado;
+        try {
+            guardado = clienteRepository.save(cliente);
+        } catch (DataIntegrityViolationException ex) {
+            // dni (ClientePersona) y cuit (ClienteEmpresa) son unicos a nivel de base, pero
+            // viven en la subclase: no hay forma simple de precheckearlos como el email desde
+            // el repositorio base de Cliente, asi que se traduce la violacion de constraint acá.
+            throw new BusinessRuleException("Ya existe un cliente con ese DNI o CUIT");
+        }
         return toResponse(guardado);
     }
 

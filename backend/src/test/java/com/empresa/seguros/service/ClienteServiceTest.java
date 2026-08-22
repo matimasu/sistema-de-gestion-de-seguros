@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -95,6 +96,19 @@ class ClienteServiceTest {
     @Test
     void crearConEmailYaRegistradoLanzaBusinessRuleException() {
         when(usuarioRepository.existsByEmail("ana@gmail.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> clienteService.crear(personaRequest()))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void crearConDniOCuitDuplicadoLanzaBusinessRuleExceptionNoElConstraintCrudo() {
+        // dni/cuit son unique a nivel de base pero viven en la subclase (ClientePersona/
+        // ClienteEmpresa): no hay como precheckearlos desde el ClienteRepository generico como
+        // el email, asi que la violacion de constraint se traduce en el catch de crear().
+        when(usuarioRepository.existsByEmail("ana@gmail.com")).thenReturn(false);
+        when(passwordEncoder.encode("1234")).thenReturn("hash");
+        when(clienteRepository.save(any(Cliente.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
 
         assertThatThrownBy(() -> clienteService.crear(personaRequest()))
                 .isInstanceOf(BusinessRuleException.class);

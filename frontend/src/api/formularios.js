@@ -32,6 +32,14 @@ export function bandejaEnRevision(params) {
   return api.get('/api/formularios/en-revision', { params }).then((r) => r.data);
 }
 
+/**
+ * Bandeja filtrada por estado OPERATIVO (no por lectura) — pestañas de En análisis /
+ * Documentación solicitada / Rechazados / Resueltos. `params` debe incluir `estadoOperativo`.
+ */
+export function bandejaPorEstadoOperativo(params) {
+  return api.get('/api/formularios/por-estado-operativo', { params }).then((r) => r.data);
+}
+
 export function obtenerFormulario(id) {
   // El backend marca automáticamente como LEIDO si el que consulta es Empleado/Admin.
   return api.get(`/api/formularios/${id}`).then((r) => r.data);

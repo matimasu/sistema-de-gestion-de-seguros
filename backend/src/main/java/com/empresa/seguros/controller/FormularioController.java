@@ -150,6 +150,20 @@ public class FormularioController {
         return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.EN_REVISION, estadoOperativo, tipo, cliente, desde, hasta, pageable));
     }
 
+    @GetMapping("/por-estado-operativo")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
+    @Operation(summary = "Bandeja filtrada por estado operativo, sin restringir el estado de lectura " +
+            "(pestañas de En análisis / Documentación solicitada / Rechazados / Resueltos)")
+    public ResponseEntity<Page<FormularioResumenResponse>> porEstadoOperativo(
+            @RequestParam EstadoOperativo estadoOperativo,
+            @RequestParam(required = false) TipoFormulario tipo,
+            @RequestParam(required = false) String cliente,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @PageableDefault(size = 25, sort = "fechaUltimoCambioEstado", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(formularioService.bandeja(null, estadoOperativo, tipo, cliente, desde, hasta, pageable));
+    }
+
     @PutMapping("/{id}/marcar-no-leido")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
     public ResponseEntity<FormularioResponse> marcarNoLeido(@PathVariable Long id) {
