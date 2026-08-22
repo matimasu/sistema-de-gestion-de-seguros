@@ -40,6 +40,26 @@ public class EstadisticasResponse {
     /** Polizas proximas a vencer (dentro de los proximos 30 dias). */
     private List<PolizaPorVencerDTO> polizasProximasAVencer;
 
+    // ---- Seccion 37 del informe ----
+
+    /** Siniestros cuyo estado operativo no es RESUELTO ni RECHAZADO. */
+    private long siniestrosAbiertos;
+
+    /** Siniestros RESUELTO o RECHAZADO. */
+    private long siniestrosCerrados;
+
+    /** % de siniestros (del total filtrado) que terminaron RESUELTO. */
+    private double porcentajeResuelto;
+
+    /** % de siniestros (del total filtrado) que hoy estan esperando documentacion (DOCUMENTACION_SOLICITADA). */
+    private double porcentajeDocumentacionSolicitada;
+
+    /** Promedio en minutos entre fechaEnvio y el cierre (RESUELTO/RECHAZADO), solo sobre los cerrados. */
+    private double tiempoPromedioResolucionMinutos;
+
+    /** Cantidad de siniestros asignados por empleado (responsable). */
+    private List<SiniestroPorEmpleadoDTO> siniestrosPorEmpleado;
+
     @Getter
     @Setter
     @NoArgsConstructor
@@ -73,5 +93,16 @@ public class EstadisticasResponse {
         private String numeroPoliza;
         private String clienteNombre;
         private String fechaFin;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SiniestroPorEmpleadoDTO {
+        private Long empleadoId;
+        private String empleadoEmail;
+        private long cantidadAsignados;
     }
 }

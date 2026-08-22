@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { misFormularios } from '../../api/formularios';
 import { apiErrorMessage } from '../../api/client';
 import { Loading, EmptyState, EstadoBadge, Button } from '../../components/ui';
-import { ESTADOS_LECTURA, TIPOS_FORMULARIO } from '../../utils/constants';
+import { ESTADOS_OPERATIVOS_CLIENTE, TIPOS_FORMULARIO } from '../../utils/constants';
 import { formatDateTime } from '../../utils/format';
 
 export default function MisDenuncias() {
@@ -57,7 +57,7 @@ export default function MisDenuncias() {
                   <td>{[f.localidad, f.provincia].filter(Boolean).join(', ') || '—'}</td>
                   <td className="mono">{formatDateTime(f.fechaEnvio)}</td>
                   <td>
-                    <EstadoBadge estado={f.estadoLectura} config={ESTADOS_LECTURA} />
+                    <EstadoBadge estado={f.estadoOperativo} config={ESTADOS_OPERATIVOS_CLIENTE} />
                   </td>
                 </tr>
               ))}

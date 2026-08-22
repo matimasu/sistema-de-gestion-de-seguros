@@ -43,7 +43,8 @@ public class AdminSeeder implements CommandLineRunner {
         usuarioRepository.save(admin);
 
         log.info("======================================================================");
-        log.info(" Admin inicial creado -> email: {} | password: {}", adminEmail, adminPassword);
+        log.info(" Admin inicial creado -> email: {}", adminEmail);
+        log.info(" La contrasena es la definida en ADMIN_PASSWORD (o el valor por defecto documentado en el README).");
         log.info(" Cambiala despues de tu primer login con PUT /api/auth/me/password");
         log.info("======================================================================");
     }

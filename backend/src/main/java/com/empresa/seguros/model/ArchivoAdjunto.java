@@ -30,6 +30,10 @@ public class ArchivoAdjunto {
     @Column(name = "ruta_almacenamiento", length = 500)
     private String rutaAlmacenamiento;
 
+    /** SHA-256 del contenido del archivo, en hexadecimal (sección 17 del informe). */
+    @Column(name = "checksum", length = 64)
+    private String checksum;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_entidad", length = 20)
     private TipoEntidadArchivo tipoEntidad;

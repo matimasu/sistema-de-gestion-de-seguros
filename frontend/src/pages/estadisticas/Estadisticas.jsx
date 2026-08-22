@@ -1,15 +1,34 @@
 import { useEffect, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { obtenerEstadisticas } from '../../api/estadisticas';
 import { apiErrorMessage } from '../../api/client';
-import { Loading, EmptyState, Icon } from '../../components/ui';
+import { Loading, EmptyState, Button, Icon } from '../../components/ui';
 import { TIPOS_FORMULARIO } from '../../utils/constants';
+import { exportarEstadisticasExcel } from '../../utils/exportarEstadisticasExcel';
 import { formatDate, initials } from '../../utils/format';
+
+const COLORES_TIPO = ['#cb9a2e', '#1c9482', '#b8495e', '#2e3a4d', '#8a6212'];
 
 export default function Estadisticas() {
   const [filtros, setFiltros] = useState({ desde: '', hasta: '', clienteId: '', tipoSiniestro: '' });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [exportando, setExportando] = useState(false);
 
   function cargar(f = filtros) {
     setLoading(true);
@@ -27,13 +46,41 @@ export default function Estadisticas() {
     cargar(filtros);
   }
 
+  async function handleExportar() {
+    setExportando(true);
+    try {
+      await exportarEstadisticasExcel(data, filtros);
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  const porFecha = Object.entries(data?.formulariosPorFecha || {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([fecha, cantidad]) => ({ fecha: formatDate(fecha), cantidad }));
+
+  const porTipo = Object.entries(data?.formulariosPorTipo || {}).map(([tipo, cantidad]) => ({
+    tipo: TIPOS_FORMULARIO[tipo] || tipo,
+    cantidad,
+  }));
+
+  const tiempoLectura = (data?.tiempoPromedioLecturaPorEmpleado || []).map((t) => ({
+    empleado: t.empleadoEmail.split('@')[0],
+    minutos: t.promedioMinutos,
+  }));
+
   return (
     <div>
       <div className="page-head">
         <div>
           <h1>Estadísticas</h1>
-          <p className="sub">Vista general de la operación: denuncias recibidas, tiempos de lectura y pólizas por vencer.</p>
+          <p className="sub">Vista general de la operación: denuncias recibidas, tiempos de gestión y pólizas por vencer.</p>
         </div>
+        {data && (
+          <Button tone="ghost" disabled={exportando} onClick={handleExportar}>
+            {exportando ? 'Exportando…' : 'Exportar a Excel'}
+          </Button>
+        )}
       </div>
 
       <form className="card" onSubmit={handleFiltrar} style={{ marginBottom: 20 }}>
@@ -85,33 +132,97 @@ export default function Estadisticas() {
               <div className="lbl">Total de denuncias</div>
             </div>
             <div className="stat-tile">
-              <div className="num">{data.formulariosNoLeidos}</div>
-              <div className="lbl">Sin leer</div>
+              <div className="num">{data.siniestrosAbiertos}</div>
+              <div className="lbl">Siniestros abiertos</div>
             </div>
             <div className="stat-tile">
-              <div className="num">{data.formulariosLeidos}</div>
-              <div className="lbl">Leídas</div>
+              <div className="num">{data.siniestrosCerrados}</div>
+              <div className="lbl">Siniestros cerrados</div>
             </div>
             <div className="stat-tile">
-              <div className="num">{data.formulariosEnRevision}</div>
-              <div className="lbl">A revisión</div>
+              <div className="num">{data.porcentajeResuelto}%</div>
+              <div className="lbl">Resueltos</div>
+            </div>
+            <div className="stat-tile">
+              <div className="num">{data.porcentajeDocumentacionSolicitada}%</div>
+              <div className="lbl">Esperando documentación</div>
+            </div>
+            <div className="stat-tile">
+              <div className="num">{data.tiempoPromedioResolucionMinutos}</div>
+              <div className="lbl">Min. promedio hasta resolución</div>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
             <div className="card card-pad">
-              <div className="section-label" style={{ marginTop: 0 }}>Denuncias por tipo de siniestro</div>
-              {Object.keys(data.formulariosPorTipo || {}).length === 0 ? (
+              <div className="section-label" style={{ marginTop: 0 }}>Denuncias por día</div>
+              {porFecha.length === 0 ? (
                 <EmptyState icon={<Icon.BarChart width={26} height={26} />} title="Sin datos" subtitle="No hay denuncias en el rango seleccionado." />
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <LineChart data={porFecha}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
+                    <XAxis dataKey="fecha" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="cantidad" stroke="#b3841f" strokeWidth={2} dot={false} name="Denuncias" />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            <div className="card card-pad">
+              <div className="section-label" style={{ marginTop: 0 }}>Denuncias por tipo de siniestro</div>
+              {porTipo.length === 0 ? (
+                <EmptyState icon={<Icon.BarChart width={26} height={26} />} title="Sin datos" subtitle="No hay denuncias en el rango seleccionado." />
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie data={porTipo} dataKey="cantidad" nameKey="tipo" innerRadius={55} outerRadius={90} paddingAngle={2}>
+                      {porTipo.map((entry, idx) => (
+                        <Cell key={entry.tipo} fill={COLORES_TIPO[idx % COLORES_TIPO.length]} />
+                      ))}
+                    </Pie>
+                    <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: 12 }} />
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            <div className="card card-pad">
+              <div className="section-label" style={{ marginTop: 0 }}>Tiempo promedio de lectura por empleado</div>
+              {tiempoLectura.length === 0 ? (
+                <EmptyState icon="⏱️" title="Sin datos" subtitle="Todavía no hay formularios leídos en el rango seleccionado." />
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart data={tiempoLectura}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
+                    <XAxis dataKey="empleado" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} unit=" min" />
+                    <Tooltip />
+                    <Bar dataKey="minutos" fill="#1c9482" name="Minutos promedio" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            <div className="card card-pad">
+              <div className="section-label" style={{ marginTop: 0 }}>Siniestros asignados por empleado</div>
+              {(data.siniestrosPorEmpleado || []).length === 0 ? (
+                <EmptyState icon={<Icon.Users width={26} height={26} />} title="Sin datos" subtitle="Todavía no hay siniestros con responsable asignado." />
               ) : (
                 <table className="ledger-table">
                   <tbody>
-                    {Object.entries(data.formulariosPorTipo).map(([tipo, cant]) => (
-                      <tr className="no-hover" key={tipo}>
+                    {data.siniestrosPorEmpleado.map((e) => (
+                      <tr className="no-hover" key={e.empleadoId}>
                         <td>
-                          <span className="tag-chip">{TIPOS_FORMULARIO[tipo] || tipo}</span>
+                          <div className="row-client">
+                            <span className="row-avatar">{initials(e.empleadoEmail)}</span>
+                            {e.empleadoEmail}
+                          </div>
                         </td>
-                        <td className="mono" style={{ textAlign: 'right' }}>{cant}</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{e.cantidadAsignados}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -135,37 +246,6 @@ export default function Estadisticas() {
                           </div>
                         </td>
                         <td className="mono" style={{ textAlign: 'right' }}>{c.cantidadFormularios}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-
-            <div className="card card-pad">
-              <div className="section-label" style={{ marginTop: 0 }}>Tiempo promedio de lectura por empleado</div>
-              {(data.tiempoPromedioLecturaPorEmpleado || []).length === 0 ? (
-                <EmptyState icon="⏱️" title="Sin datos" subtitle="Todavía no hay formularios leídos en el rango seleccionado." />
-              ) : (
-                <table className="ledger-table">
-                  <thead>
-                    <tr>
-                      <th>Empleado</th>
-                      <th>Leídos</th>
-                      <th>Promedio</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.tiempoPromedioLecturaPorEmpleado.map((t) => (
-                      <tr className="no-hover" key={t.empleadoId}>
-                        <td>
-                          <div className="row-client">
-                            <span className="row-avatar">{initials(t.empleadoEmail)}</span>
-                            {t.empleadoEmail}
-                          </div>
-                        </td>
-                        <td className="mono">{t.cantidadLeidos}</td>
-                        <td className="mono">{t.promedioMinutos} min</td>
                       </tr>
                     ))}
                   </tbody>

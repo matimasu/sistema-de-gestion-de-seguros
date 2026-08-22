@@ -1344,6 +1344,123 @@ textarea:focus {
   color: var(--teal-600);
 }
 
+/* ---------- Dropzone ---------- */
+
+.dropzone {
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--ink-500);
+  background: var(--paper-50);
+  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+
+.dropzone svg {
+  color: var(--ink-300);
+  margin-bottom: 8px;
+}
+
+.dropzone p {
+  font-size: 13.5px;
+  color: var(--ink-700);
+  margin-bottom: 4px;
+}
+
+.dropzone .hint {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-300);
+}
+
+.dropzone:hover,
+.dropzone.active {
+  border-color: var(--amber-600);
+  background: var(--amber-100);
+  color: var(--amber-700);
+}
+
+.dropzone:hover svg,
+.dropzone.active svg {
+  color: var(--amber-600);
+}
+
+/* ---------- Stepper (wizard) ---------- */
+
+.stepper {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 26px;
+}
+
+.step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  text-align: center;
+}
+
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 22px);
+  right: calc(-50% + 22px);
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.step.done:not(:last-child)::after {
+  background: var(--teal-500);
+}
+
+.step-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper-0);
+  color: var(--ink-500);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: not-allowed;
+  z-index: 1;
+  transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+
+.step.active .step-dot {
+  border-color: var(--amber-600);
+  background: var(--grad-gold);
+  color: var(--paper-0);
+}
+
+.step.done .step-dot {
+  border-color: var(--teal-500);
+  background: var(--teal-500);
+  color: var(--paper-0);
+  cursor: pointer;
+}
+
+.step-label {
+  font-size: 11px;
+  color: var(--ink-500);
+  max-width: 110px;
+  line-height: 1.3;
+}
+
+.step.active .step-label {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+
 @media (max-width: 900px) {
   .app-shell {
     grid-template-columns: 1fr;

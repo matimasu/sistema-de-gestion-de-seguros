@@ -1,11 +1,14 @@
 package com.empresa.seguros.service;
 
 import com.empresa.seguros.dto.archivo.ArchivoAdjuntoResponse;
+import com.empresa.seguros.exception.ArchivoInvalidoException;
 import com.empresa.seguros.exception.ResourceNotFoundException;
 import com.empresa.seguros.model.ArchivoAdjunto;
+import com.empresa.seguros.model.Formulario;
 import com.empresa.seguros.model.Usuario;
 import com.empresa.seguros.model.enums.TipoEntidadArchivo;
 import com.empresa.seguros.repository.ArchivoAdjuntoRepository;
+import com.empresa.seguros.repository.FormularioRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.tika.Tika;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,23 +20,32 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Guarda los archivos en el sistema de archivos local del servidor
- * (/almacenamiento/polizas/... o /almacenamiento/formularios/...) y extrae
- * un texto plano basico con Apache Tika como punto de partida de
- * `datos_extraidos_json` (seccion 6 de la documentacion). La confirmacion final
- * de esos datos la hace Empleado/Admin desde la pantalla de "revisar y validar".
+ * Guarda los archivos adjuntos (polizas y formularios) en el sistema de archivos local del
+ * servidor (/almacenamiento/polizas/... o /almacenamiento/formularios/...). No se realiza ningun
+ * analisis/extraccion automatica de contenido: el archivo se guarda tal cual y queda pendiente de
+ * que un Empleado/Admin lo marque como revisado desde la pantalla de "validar" (ver
+ * ArchivoAdjuntoController).
  */
 @Service
 @RequiredArgsConstructor
 public class ArchivoAdjuntoService {
 
+    private static final Set<String> EXTENSIONES_PERMITIDAS = Set.of(".pdf", ".jpg", ".jpeg", ".png");
+    private static final Set<String> MIME_PERMITIDOS = Set.of("application/pdf", "image/jpeg", "image/png");
+
     private final ArchivoAdjuntoRepository archivoAdjuntoRepository;
+    private final FormularioRepository formularioRepository;
+    private final HistorialFormularioService historialFormularioService;
 
     @Value("${app.storage.base-path}")
     private String basePath;
@@ -44,66 +56,118 @@ public class ArchivoAdjuntoService {
     @Value("${app.storage.formularios-subdir}")
     private String formulariosSubdir;
 
+    @Value("${app.storage.max-archivos-por-entidad:10}")
+    private int maxArchivosPorEntidad;
+
     private final Tika tika = new Tika();
 
     @Transactional
     public ArchivoAdjuntoResponse subir(MultipartFile file, TipoEntidadArchivo tipoEntidad, Long entidadId, Usuario subidoPor) {
+        validarTipoArchivo(file);
+        long existentes = archivoAdjuntoRepository.countByTipoEntidadAndEntidadId(tipoEntidad, entidadId);
+        if (existentes >= maxArchivosPorEntidad) {
+            throw new ArchivoInvalidoException("Se alcanzo el maximo de " + maxArchivosPorEntidad + " archivos permitidos para este registro");
+        }
+
         try {
+            byte[] contenido = file.getBytes();
+            String checksum = calcularChecksum(contenido);
+            if (archivoAdjuntoRepository.existsByTipoEntidadAndEntidadIdAndChecksum(tipoEntidad, entidadId, checksum)) {
+                throw new ArchivoInvalidoException("Ya hay un archivo identico adjunto a este registro");
+            }
+
             String subdir = tipoEntidad == TipoEntidadArchivo.POLIZA ? polizasSubdir : formulariosSubdir;
             Path dir = Path.of(basePath, subdir, String.valueOf(entidadId));
             Files.createDirectories(dir);
 
             String nombreOriginal = file.getOriginalFilename() != null ? file.getOriginalFilename() : "archivo";
-            String extension = nombreOriginal.contains(".") ? nombreOriginal.substring(nombreOriginal.lastIndexOf('.')) : "";
+            String extension = extraerExtension(nombreOriginal);
             String nombreArchivo = UUID.randomUUID() + extension;
             Path destino = dir.resolve(nombreArchivo);
-
-            try (InputStream is = file.getInputStream()) {
-                Files.copy(is, destino, StandardCopyOption.REPLACE_EXISTING);
-            }
-
-            String datosExtraidos = extraerTextoBasico(destino);
+            Files.write(destino, contenido);
 
             ArchivoAdjunto.ArchivoAdjuntoBuilder builder = ArchivoAdjunto.builder()
                     .nombreOriginal(nombreOriginal)
                     .rutaAlmacenamiento(destino.toString().replace("\\", "/"))
+                    .checksum(checksum)
                     .tipoEntidad(tipoEntidad)
                     .entidadId(entidadId)
                     .fechaSubida(LocalDateTime.now())
                     .subidoPor(subidoPor)
-                    .datosExtraidosJson(datosExtraidos)
                     .validado(false);
 
             ArchivoAdjunto guardado = archivoAdjuntoRepository.save(builder.build());
+
+            if (tipoEntidad == TipoEntidadArchivo.FORMULARIO) {
+                Formulario formulario = formularioRepository.findById(entidadId).orElse(null);
+                if (formulario != null) {
+                    historialFormularioService.registrar(formulario, subidoPor, subidoPor.getEmail() + " adjunto " + nombreOriginal);
+                }
+            }
+
             return toResponse(guardado);
         } catch (IOException ex) {
             throw new RuntimeException("Error al guardar el archivo: " + ex.getMessage(), ex);
         }
     }
 
-    private String extraerTextoBasico(Path archivo) {
+    private String calcularChecksum(byte[] contenido) {
         try {
-            String texto = tika.parseToString(archivo);
-            String recortado = texto == null ? "" : texto.strip();
-            if (recortado.length() > 2000) {
-                recortado = recortado.substring(0, 2000);
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(contenido);
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                hex.append(String.format("%02x", b));
             }
-            return "{\"textoExtraido\":" + escapeJson(recortado) + "}";
-        } catch (Exception ex) {
-            // No bloquea la subida si Tika no puede leer el archivo (ej. formato no soportado)
-            return "{\"textoExtraido\":null,\"error\":" + escapeJson(ex.getMessage()) + "}";
+            return hex.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new RuntimeException("SHA-256 no disponible", ex);
         }
     }
 
-    private String escapeJson(String value) {
-        if (value == null) return "null";
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ") + "\"";
+    private void validarTipoArchivo(MultipartFile file) {
+        String nombreOriginal = file.getOriginalFilename() != null ? file.getOriginalFilename() : "";
+        String extension = extraerExtension(nombreOriginal);
+        if (!EXTENSIONES_PERMITIDAS.contains(extension)) {
+            throw new ArchivoInvalidoException("Tipo de archivo no permitido. Solo se aceptan PDF, JPG y PNG");
+        }
+
+        String mime;
+        try (InputStream is = file.getInputStream()) {
+            mime = tika.detect(is, nombreOriginal);
+        } catch (IOException ex) {
+            throw new ArchivoInvalidoException("No se pudo leer el archivo subido");
+        }
+        if (!MIME_PERMITIDOS.contains(mime)) {
+            throw new ArchivoInvalidoException("El contenido del archivo no coincide con un PDF, JPG o PNG valido");
+        }
+    }
+
+    private String extraerExtension(String nombreOriginal) {
+        return nombreOriginal.contains(".")
+                ? nombreOriginal.substring(nombreOriginal.lastIndexOf('.')).toLowerCase()
+                : "";
     }
 
     @Transactional(readOnly = true)
     public List<ArchivoAdjuntoResponse> listarPorEntidad(TipoEntidadArchivo tipoEntidad, Long entidadId) {
         return archivoAdjuntoRepository.findByTipoEntidadAndEntidadId(tipoEntidad, entidadId)
                 .stream().map(this::toResponse).toList();
+    }
+
+    /**
+     * Trae los archivos de varias entidades del mismo tipo en una sola consulta, agrupados por
+     * entidadId. Usado para evitar el N+1 de "Mis polizas" (seccion 13 del informe): antes se
+     * pedian los archivos poliza por poliza desde el frontend.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, List<ArchivoAdjuntoResponse>> listarPorEntidades(TipoEntidadArchivo tipoEntidad, List<Long> entidadIds) {
+        if (entidadIds.isEmpty()) {
+            return Map.of();
+        }
+        return archivoAdjuntoRepository.findByTipoEntidadAndEntidadIdIn(tipoEntidad, entidadIds).stream()
+                .map(this::toResponse)
+                .collect(Collectors.groupingBy(ArchivoAdjuntoResponse::getEntidadId));
     }
 
     @Transactional
@@ -118,15 +182,29 @@ public class ArchivoAdjuntoService {
         return toResponse(archivoAdjuntoRepository.save(archivo));
     }
 
-    private ArchivoAdjuntoResponse toResponse(ArchivoAdjunto archivo) {
-        String rutaRelativa = archivo.getRutaAlmacenamiento();
-        String url = "/almacenamiento/" + rutaRelativa.substring(rutaRelativa.replace("\\", "/").indexOf(
-                archivo.getTipoEntidad() == TipoEntidadArchivo.POLIZA ? polizasSubdir : formulariosSubdir));
+    @Transactional
+    public void eliminar(Long id) {
+        ArchivoAdjunto archivo = archivoAdjuntoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Archivo no encontrado: " + id));
+        try {
+            Files.deleteIfExists(Path.of(archivo.getRutaAlmacenamiento()));
+        } catch (IOException ex) {
+            throw new RuntimeException("Error al eliminar el archivo del disco: " + ex.getMessage(), ex);
+        }
+        archivoAdjuntoRepository.delete(archivo);
+    }
 
+    public ArchivoAdjunto buscar(Long id) {
+        return archivoAdjuntoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Archivo no encontrado: " + id));
+    }
+
+    private ArchivoAdjuntoResponse toResponse(ArchivoAdjunto archivo) {
         return ArchivoAdjuntoResponse.builder()
                 .id(archivo.getId())
                 .nombreOriginal(archivo.getNombreOriginal())
-                .url(url)
+                .url("/api/archivos/" + archivo.getId() + "/descargar")
+                .checksum(archivo.getChecksum())
                 .tipoEntidad(archivo.getTipoEntidad())
                 .entidadId(archivo.getEntidadId())
                 .fechaSubida(archivo.getFechaSubida())

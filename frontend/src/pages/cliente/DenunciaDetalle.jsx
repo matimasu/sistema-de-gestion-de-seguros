@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listarArchivosFormulario, obtenerFormulario, subirArchivoFormulario } from '../../api/formularios';
-import { API_URL, apiErrorMessage } from '../../api/client';
-import { Badge, EstadoBadge, Loading, Button } from '../../components/ui';
-import { ESTADOS_LECTURA, TIPOS_FORMULARIO } from '../../utils/constants';
+import { apiErrorMessage } from '../../api/client';
+import { Badge, EstadoBadge, Loading, Dropzone } from '../../components/ui';
+import ArchivoPreviewModal from '../../components/ArchivoPreviewModal';
+import { ESTADOS_OPERATIVOS_CLIENTE, TIPOS_FORMULARIO } from '../../utils/constants';
 import { formatDateTime } from '../../utils/format';
 import { getSecciones } from '../bandeja/formularioFields';
 
@@ -11,13 +12,13 @@ import { getSecciones } from '../bandeja/formularioFields';
 export default function DenunciaDetalle() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const fileInputRef = useRef(null);
 
   const [formulario, setFormulario] = useState(null);
   const [archivos, setArchivos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [uploadError, setUploadError] = useState('');
+  const [previewArchivo, setPreviewArchivo] = useState(null);
 
   function cargar() {
     setLoading(true);
@@ -33,17 +34,19 @@ export default function DenunciaDetalle() {
 
   useEffect(cargar, [id]);
 
-  async function handleUpload(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function handleUpload(files) {
     setUploadError('');
-    try {
-      const nuevo = await subirArchivoFormulario(id, file);
-      setArchivos((prev) => [...prev, nuevo]);
-    } catch (err) {
-      setUploadError(apiErrorMessage(err, 'No se pudo subir el archivo'));
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
+    const fallidos = [];
+    for (const file of files) {
+      try {
+        const nuevo = await subirArchivoFormulario(id, file);
+        setArchivos((prev) => [...prev, nuevo]);
+      } catch {
+        fallidos.push(file.name);
+      }
+    }
+    if (fallidos.length) {
+      setUploadError(`No se pudieron adjuntar: ${fallidos.join(', ')}`);
     }
   }
 
@@ -65,8 +68,12 @@ export default function DenunciaDetalle() {
           <h1>Denuncia enviada el {formatDateTime(formulario.fechaEnvio)}</h1>
           {formulario.numeroPoliza && <p className="sub">Póliza {formulario.numeroPoliza}</p>}
         </div>
-        <EstadoBadge estado={formulario.estadoLectura} config={ESTADOS_LECTURA} />
+        <EstadoBadge estado={formulario.estadoOperativo} config={ESTADOS_OPERATIVOS_CLIENTE} />
       </div>
+
+      <p className="sub" style={{ marginBottom: 18 }}>
+        {ESTADOS_OPERATIVOS_CLIENTE[formulario.estadoOperativo]?.descripcion}
+      </p>
 
       <div className="card card-pad">
         {secciones.map((s) => (
@@ -87,7 +94,13 @@ export default function DenunciaDetalle() {
         {archivos.length === 0 && <p className="sub" style={{ marginBottom: 12 }}>No hay archivos adjuntos.</p>}
         {archivos.map((a) => (
           <div className="file-row" key={a.id}>
-            <a href={`${API_URL}${a.url}`} target="_blank" rel="noreferrer">
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setPreviewArchivo(a);
+              }}
+            >
               {a.nombreOriginal}
             </a>
             <Badge tone={a.validado ? 'teal' : 'amber'}>{a.validado ? 'Validado' : 'Sin validar'}</Badge>
@@ -95,13 +108,12 @@ export default function DenunciaDetalle() {
         ))}
 
         <div style={{ marginTop: 14 }}>
-          <input ref={fileInputRef} type="file" onChange={handleUpload} style={{ display: 'none' }} />
-          <Button tone="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-            + Adjuntar archivo
-          </Button>
+          <Dropzone accept=".pdf,.jpg,.jpeg,.png" hint="PDF, JPG o PNG" onFiles={handleUpload} />
           {uploadError && <div className="banner-error" style={{ marginTop: 10 }}>{uploadError}</div>}
         </div>
       </div>
+
+      {previewArchivo && <ArchivoPreviewModal archivo={previewArchivo} onClose={() => setPreviewArchivo(null)} />}
     </div>
   );
 }

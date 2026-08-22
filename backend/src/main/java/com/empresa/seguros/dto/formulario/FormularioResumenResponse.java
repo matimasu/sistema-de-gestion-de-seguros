@@ -1,6 +1,7 @@
 package com.empresa.seguros.dto.formulario;
 
 import com.empresa.seguros.model.enums.EstadoLectura;
+import com.empresa.seguros.model.enums.EstadoOperativo;
 import com.empresa.seguros.model.enums.TipoFormulario;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,4 +28,8 @@ public class FormularioResumenResponse {
     private LocalDateTime fechaLectura;
     private String provincia;
     private String localidad;
+
+    private EstadoOperativo estadoOperativo;
+    private Long responsableId;
+    private String responsableNombre;
 }

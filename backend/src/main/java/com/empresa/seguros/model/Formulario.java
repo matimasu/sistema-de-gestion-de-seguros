@@ -1,6 +1,7 @@
 package com.empresa.seguros.model;
 
 import com.empresa.seguros.model.enums.EstadoLectura;
+import com.empresa.seguros.model.enums.EstadoOperativo;
 import com.empresa.seguros.model.enums.TipoFormulario;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -79,6 +80,22 @@ public abstract class Formulario {
     @Column(name = "fecha_lectura")
     private LocalDateTime fechaLectura;
 
+    /** Estado de workflow del siniestro, independiente de si fue leido o no (seccion 5 del informe). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_operativo", nullable = false, length = 30)
+    private EstadoOperativo estadoOperativo = EstadoOperativo.NUEVO;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "responsable_id")
+    private Usuario responsable;
+
+    @Column(name = "fecha_ultimo_cambio_estado")
+    private LocalDateTime fechaUltimoCambioEstado;
+
+    @Lob
+    @Column(name = "motivo_cierre", columnDefinition = "TEXT")
+    private String motivoCierre;
+
     @PrePersist
     protected void onCreate() {
         if (fechaEnvio == null) {
@@ -86,6 +103,12 @@ public abstract class Formulario {
         }
         if (estadoLectura == null) {
             estadoLectura = EstadoLectura.NO_LEIDO;
+        }
+        if (estadoOperativo == null) {
+            estadoOperativo = EstadoOperativo.NUEVO;
+        }
+        if (fechaUltimoCambioEstado == null) {
+            fechaUltimoCambioEstado = LocalDateTime.now();
         }
     }
 

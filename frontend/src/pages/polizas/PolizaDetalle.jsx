@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listarArchivosPoliza, obtenerPoliza, subirArchivoPoliza } from '../../api/polizas';
-import { API_URL, apiErrorMessage } from '../../api/client';
+import { eliminarArchivo } from '../../api/archivos';
+import { apiErrorMessage } from '../../api/client';
 import { Badge, Button, Loading } from '../../components/ui';
 import ValidarArchivoModal from '../../components/ValidarArchivoModal';
+import ArchivoPreviewModal from '../../components/ArchivoPreviewModal';
 import { TIPOS_POLIZA } from '../../utils/constants';
 import { formatDate } from '../../utils/format';
 
@@ -18,6 +20,7 @@ export default function PolizaDetalle() {
   const [error, setError] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [archivoAValidar, setArchivoAValidar] = useState(null);
+  const [previewArchivo, setPreviewArchivo] = useState(null);
 
   function cargar() {
     setLoading(true);
@@ -52,6 +55,16 @@ export default function PolizaDetalle() {
   function handleValidado(actualizado) {
     setArchivos((prev) => prev.map((a) => (a.id === actualizado.id ? actualizado : a)));
     setArchivoAValidar(null);
+  }
+
+  async function handleEliminar(archivoId) {
+    if (!window.confirm('¿Eliminar este archivo? Esta acción no se puede deshacer.')) return;
+    try {
+      await eliminarArchivo(archivoId);
+      setArchivos((prev) => prev.filter((a) => a.id !== archivoId));
+    } catch (err) {
+      setUploadError(apiErrorMessage(err, 'No se pudo eliminar el archivo'));
+    }
   }
 
   if (loading) return <Loading label="Cargando póliza" />;
@@ -110,7 +123,13 @@ export default function PolizaDetalle() {
         {archivos.length === 0 && <p className="sub" style={{ marginBottom: 12 }}>No hay archivos adjuntos.</p>}
         {archivos.map((a) => (
           <div className="file-row" key={a.id}>
-            <a href={`${API_URL}${a.url}`} target="_blank" rel="noreferrer">
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setPreviewArchivo(a);
+              }}
+            >
               {a.nombreOriginal}
             </a>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -120,17 +139,26 @@ export default function PolizaDetalle() {
                   Revisar y validar
                 </Button>
               )}
+              <Button tone="ghost" size="sm" onClick={() => handleEliminar(a.id)}>
+                Eliminar
+              </Button>
             </div>
           </div>
         ))}
 
         <div style={{ marginTop: 14 }}>
-          <input ref={fileInputRef} type="file" accept="application/pdf" onChange={handleUpload} style={{ display: 'none' }} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png"
+            onChange={handleUpload}
+            style={{ display: 'none' }}
+          />
           <Button tone="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-            + Subir PDF de la póliza
+            + Adjuntar documentación
           </Button>
           <p className="sub" style={{ marginTop: 8 }}>
-            El sistema analiza el PDF y extrae los datos automáticamente; después podés revisarlos y corregirlos antes de validar.
+            PDF, JPG o PNG. Un empleado o admin puede marcarlo como revisado desde "Revisar y validar".
           </p>
           {uploadError && <div className="banner-error" style={{ marginTop: 10 }}>{uploadError}</div>}
         </div>
@@ -143,6 +171,8 @@ export default function PolizaDetalle() {
           onValidado={handleValidado}
         />
       )}
+
+      {previewArchivo && <ArchivoPreviewModal archivo={previewArchivo} onClose={() => setPreviewArchivo(null)} />}
     </div>
   );
 }

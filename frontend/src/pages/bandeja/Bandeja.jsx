@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { bandejaEnRevision, bandejaLeidos, bandejaPrincipal } from '../../api/formularios';
-import { FolderTabs, Loading, EmptyState, EstadoBadge, Icon } from '../../components/ui';
+import {
+  bandejaEnRevision,
+  bandejaLeidos,
+  bandejaPrincipal,
+  cambiarEstadoFormulario,
+  finalizarRevision,
+  marcarNoLeido,
+  marcarRevision,
+} from '../../api/formularios';
+import { FolderTabs, Loading, EmptyState, EstadoBadge, Button, Icon } from '../../components/ui';
 import { apiErrorMessage } from '../../api/client';
-import { ESTADOS_LECTURA, TIPOS_FORMULARIO } from '../../utils/constants';
+import { ESTADOS_LECTURA, ESTADOS_OPERATIVOS, TIPOS_FORMULARIO } from '../../utils/constants';
 import { formatDateTime, initials } from '../../utils/format';
+
+const PAGE_SIZE = 25;
 
 const TABS = [
   { key: 'NO_LEIDO', label: 'Principal', fetcher: bandejaPrincipal, stripe: 'amber', tone: 'amber', icon: Icon.Inbox },
@@ -14,45 +24,93 @@ const TABS = [
 
 export default function Bandeja() {
   const [params, setParams] = useSearchParams();
-  const activeTab = params.get('vista') || 'NO_LEIDO';
   const navigate = useNavigate();
 
+  const activeTab = params.get('vista') || 'NO_LEIDO';
+  const filtroTipo = params.get('tipo') || '';
+  const filtroEstadoOperativo = params.get('estadoOperativo') || '';
+  const filtroCliente = params.get('cliente') || '';
+  const filtroDesde = params.get('desde') || '';
+  const filtroHasta = params.get('hasta') || '';
+  const pagina = Number(params.get('page') || 0);
+
   const [items, setItems] = useState([]);
+  const [pageInfo, setPageInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [accionEnCursoId, setAccionEnCursoId] = useState(null);
 
-  const [filtroCliente, setFiltroCliente] = useState('');
-  const [filtroTipo, setFiltroTipo] = useState('');
-  const [filtroDesde, setFiltroDesde] = useState('');
-  const [filtroHasta, setFiltroHasta] = useState('');
+  const [clienteInput, setClienteInput] = useState(filtroCliente);
 
   const tab = TABS.find((t) => t.key === activeTab) || TABS[0];
 
+  function actualizarFiltro(clave, valor) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (valor) next.set(clave, valor);
+      else next.delete(clave);
+      next.delete('page');
+      return next;
+    });
+  }
+
+  function irAPagina(n) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('page', String(n));
+      return next;
+    });
+  }
+
+  // Búsqueda por cliente con debounce (evita un request por tecla) — se persiste en la URL
+  // igual que el resto de los filtros, para que sean compartibles (sección 12 del informe).
   useEffect(() => {
+    const t = setTimeout(() => {
+      if (clienteInput !== filtroCliente) actualizarFiltro('cliente', clienteInput);
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clienteInput]);
+
+  function cargar() {
     let cancelled = false;
     setLoading(true);
     setError('');
     tab
-      .fetcher()
-      .then((data) => !cancelled && setItems(data))
+      .fetcher({
+        estadoOperativo: filtroEstadoOperativo || undefined,
+        tipo: filtroTipo || undefined,
+        cliente: filtroCliente || undefined,
+        desde: filtroDesde || undefined,
+        hasta: filtroHasta || undefined,
+        page: pagina,
+        size: PAGE_SIZE,
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setItems(data.content);
+        setPageInfo(data);
+      })
       .catch((err) => !cancelled && setError(apiErrorMessage(err, 'No se pudo cargar la bandeja')))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [activeTab]);
+  }
 
-  const filtered = useMemo(() => {
-    return items.filter((f) => {
-      if (filtroCliente && !f.clienteNombre?.toLowerCase().includes(filtroCliente.toLowerCase())) {
-        return false;
-      }
-      if (filtroTipo && f.tipoFormulario !== filtroTipo) return false;
-      if (filtroDesde && f.fechaEnvio < filtroDesde) return false;
-      if (filtroHasta && f.fechaEnvio > filtroHasta + 'T23:59:59') return false;
-      return true;
-    });
-  }, [items, filtroCliente, filtroTipo, filtroDesde, filtroHasta]);
+  useEffect(cargar, [activeTab, filtroTipo, filtroEstadoOperativo, filtroCliente, filtroDesde, filtroHasta, pagina]);
+
+  async function ejecutarAccion(id, accion) {
+    setAccionEnCursoId(id);
+    try {
+      await accion();
+      cargar();
+    } catch (err) {
+      setError(apiErrorMessage(err, 'No se pudo completar la acción'));
+    } finally {
+      setAccionEnCursoId(null);
+    }
+  }
 
   return (
     <div>
@@ -69,10 +127,17 @@ export default function Bandeja() {
           label: t.label,
           tone: t.tone,
           icon: t.icon,
-          count: t.key === activeTab ? filtered.length : undefined,
+          count: t.key === activeTab ? pageInfo?.totalElements : undefined,
         }))}
         active={activeTab}
-        onChange={(key) => setParams({ vista: key })}
+        onChange={(key) =>
+          setParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.set('vista', key);
+            next.delete('page');
+            return next;
+          })
+        }
       />
 
       <div className="tab-panel" data-tone={tab.tone}>
@@ -84,14 +149,14 @@ export default function Bandeja() {
               <input
                 type="text"
                 placeholder="Buscar por nombre…"
-                value={filtroCliente}
-                onChange={(e) => setFiltroCliente(e.target.value)}
+                value={clienteInput}
+                onChange={(e) => setClienteInput(e.target.value)}
               />
             </div>
           </div>
           <div className="field">
             <label>Tipo de formulario</label>
-            <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+            <select value={filtroTipo} onChange={(e) => actualizarFiltro('tipo', e.target.value)}>
               <option value="">Todos</option>
               {Object.entries(TIPOS_FORMULARIO).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -101,12 +166,23 @@ export default function Bandeja() {
             </select>
           </div>
           <div className="field">
+            <label>Estado operativo</label>
+            <select value={filtroEstadoOperativo} onChange={(e) => actualizarFiltro('estadoOperativo', e.target.value)}>
+              <option value="">Todos</option>
+              {Object.entries(ESTADOS_OPERATIVOS).map(([key, meta]) => (
+                <option key={key} value={key}>
+                  {meta.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
             <label>Enviado desde</label>
-            <input type="date" value={filtroDesde} onChange={(e) => setFiltroDesde(e.target.value)} />
+            <input type="date" value={filtroDesde} onChange={(e) => actualizarFiltro('desde', e.target.value)} />
           </div>
           <div className="field">
             <label>Enviado hasta</label>
-            <input type="date" value={filtroHasta} onChange={(e) => setFiltroHasta(e.target.value)} />
+            <input type="date" value={filtroHasta} onChange={(e) => actualizarFiltro('hasta', e.target.value)} />
           </div>
         </div>
 
@@ -117,7 +193,7 @@ export default function Bandeja() {
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
+        {!loading && !error && items.length === 0 && (
           <EmptyState
             icon={<Icon.Inbox width={26} height={26} />}
             title="No hay formularios acá"
@@ -125,56 +201,116 @@ export default function Bandeja() {
           />
         )}
 
-        {!loading && !error && filtered.length > 0 && (
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th></th>
-                <th>Cliente</th>
-                <th>Tipo</th>
-                <th>Ubicación</th>
-                <th>Enviado</th>
-                <th>Estado</th>
-                {activeTab === 'LEIDO' && <th>Leído por</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((f) => (
-                <tr key={f.id} data-tone={tab.tone} onClick={() => navigate(`/bandeja/${f.id}`)}>
-                  <td className="stripe">
-                    <div className={`stripe-bar ${tab.stripe}`} />
-                  </td>
-                  <td>
-                    <div className="row-client">
-                      <span className="row-avatar">{initials(f.clienteNombre)}</span>
-                      <span style={{ fontWeight: 600 }}>{f.clienteNombre}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className="tag-chip">{TIPOS_FORMULARIO[f.tipoFormulario] || f.tipoFormulario}</span>
-                  </td>
-                  <td>
-                    <span className="row-location">
-                      <Icon.MapPin />
-                      {[f.localidad, f.provincia].filter(Boolean).join(', ') || '—'}
-                    </span>
-                  </td>
-                  <td className="mono">{formatDateTime(f.fechaEnvio)}</td>
-                  <td>
-                    <EstadoBadge estado={f.estadoLectura} config={ESTADOS_LECTURA} />
-                  </td>
-                  {activeTab === 'LEIDO' && (
-                    <td>
-                      <div>{f.leidoPorNombre || '—'}</div>
-                      <div className="mono" style={{ fontSize: 11, color: 'var(--ink-500)' }}>
-                        {formatDateTime(f.fechaLectura)}
-                      </div>
-                    </td>
-                  )}
+        {!loading && !error && items.length > 0 && (
+          <>
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Cliente</th>
+                  <th>Tipo</th>
+                  <th>Ubicación</th>
+                  <th>Enviado</th>
+                  <th>Estado</th>
+                  <th>Estado operativo</th>
+                  <th>Responsable</th>
+                  {activeTab === 'LEIDO' && <th>Leído por</th>}
+                  <th>Acciones rápidas</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((f) => {
+                  const busy = accionEnCursoId === f.id;
+                  return (
+                    <tr key={f.id} data-tone={tab.tone} onClick={() => navigate(`/bandeja/${f.id}`)}>
+                      <td className="stripe">
+                        <div className={`stripe-bar ${tab.stripe}`} />
+                      </td>
+                      <td>
+                        <div className="row-client">
+                          <span className="row-avatar">{initials(f.clienteNombre)}</span>
+                          <span style={{ fontWeight: 600 }}>{f.clienteNombre}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className="tag-chip">{TIPOS_FORMULARIO[f.tipoFormulario] || f.tipoFormulario}</span>
+                      </td>
+                      <td>
+                        <span className="row-location">
+                          <Icon.MapPin />
+                          {[f.localidad, f.provincia].filter(Boolean).join(', ') || '—'}
+                        </span>
+                      </td>
+                      <td className="mono">{formatDateTime(f.fechaEnvio)}</td>
+                      <td>
+                        <EstadoBadge estado={f.estadoLectura} config={ESTADOS_LECTURA} />
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <select
+                          value={f.estadoOperativo}
+                          disabled={busy}
+                          onChange={(e) => ejecutarAccion(f.id, () => cambiarEstadoFormulario(f.id, e.target.value, ''))}
+                        >
+                          {Object.entries(ESTADOS_OPERATIVOS).map(([key, meta]) => (
+                            <option key={key} value={key}>
+                              {meta.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>{f.responsableNombre || '—'}</td>
+                      {activeTab === 'LEIDO' && (
+                        <td>
+                          <div>{f.leidoPorNombre || '—'}</div>
+                          <div className="mono" style={{ fontSize: 11, color: 'var(--ink-500)' }}>
+                            {formatDateTime(f.fechaLectura)}
+                          </div>
+                        </td>
+                      )}
+                      <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>
+                        {activeTab === 'NO_LEIDO' && (
+                          <Button tone="ghost" size="sm" disabled={busy} onClick={() => ejecutarAccion(f.id, () => marcarRevision(f.id))}>
+                            A revisión
+                          </Button>
+                        )}
+                        {activeTab === 'LEIDO' && (
+                          <>
+                            <Button tone="ghost" size="sm" disabled={busy} onClick={() => ejecutarAccion(f.id, () => marcarRevision(f.id))}>
+                              A revisión
+                            </Button>{' '}
+                            <Button tone="ghost" size="sm" disabled={busy} onClick={() => ejecutarAccion(f.id, () => marcarNoLeido(f.id))}>
+                              No leído
+                            </Button>
+                          </>
+                        )}
+                        {activeTab === 'EN_REVISION' && (
+                          <Button tone="ghost" size="sm" disabled={busy} onClick={() => ejecutarAccion(f.id, () => finalizarRevision(f.id))}>
+                            Finalizar revisión
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {pageInfo && pageInfo.totalPages > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px' }}>
+                <span className="sub">
+                  Página {pageInfo.number + 1} de {pageInfo.totalPages} · {pageInfo.totalElements} en total
+                </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button tone="ghost" size="sm" disabled={pageInfo.first} onClick={() => irAPagina(pagina - 1)}>
+                    Anterior
+                  </Button>
+                  <Button tone="ghost" size="sm" disabled={pageInfo.last} onClick={() => irAPagina(pagina + 1)}>
+                    Siguiente
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

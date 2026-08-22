@@ -15,16 +15,21 @@ export function misFormularios() {
   return api.get('/api/formularios/mis-formularios').then((r) => r.data);
 }
 
-export function bandejaPrincipal() {
-  return api.get('/api/formularios/bandeja').then((r) => r.data);
+/**
+ * Bandeja paginada con filtros resueltos en backend (Fase 4). `params` acepta
+ * { estadoOperativo, tipo, cliente, desde, hasta, page, size }; devuelve un Page de Spring
+ * ({ content, totalElements, totalPages, number, size }).
+ */
+export function bandejaPrincipal(params) {
+  return api.get('/api/formularios/bandeja', { params }).then((r) => r.data);
 }
 
-export function bandejaLeidos() {
-  return api.get('/api/formularios/leidos').then((r) => r.data);
+export function bandejaLeidos(params) {
+  return api.get('/api/formularios/leidos', { params }).then((r) => r.data);
 }
 
-export function bandejaEnRevision() {
-  return api.get('/api/formularios/en-revision').then((r) => r.data);
+export function bandejaEnRevision(params) {
+  return api.get('/api/formularios/en-revision', { params }).then((r) => r.data);
 }
 
 export function obtenerFormulario(id) {
@@ -58,4 +63,28 @@ export function subirArchivoFormulario(id, file) {
 
 export function listarArchivosFormulario(id) {
   return api.get(`/api/formularios/${id}/archivos`).then((r) => r.data);
+}
+
+// ---- Workflow operativo: estado, responsable, documentación, cierre (Fase 2) ----
+
+export function cambiarEstadoFormulario(id, estadoOperativo, nota) {
+  return api.put(`/api/formularios/${id}/estado`, { estadoOperativo, nota }).then((r) => r.data);
+}
+
+/** `empleadoId` null desasigna el responsable actual. */
+export function asignarResponsable(id, empleadoId) {
+  return api.put(`/api/formularios/${id}/responsable`, { empleadoId }).then((r) => r.data);
+}
+
+export function solicitarDocumentacion(id, mensaje) {
+  return api.put(`/api/formularios/${id}/solicitar-documentacion`, { mensaje }).then((r) => r.data);
+}
+
+/** `resultado` debe ser 'RESUELTO' o 'RECHAZADO'. */
+export function cerrarFormulario(id, resultado, motivo) {
+  return api.put(`/api/formularios/${id}/cerrar`, { resultado, motivo }).then((r) => r.data);
+}
+
+export function historialFormulario(id) {
+  return api.get(`/api/formularios/${id}/historial`).then((r) => r.data);
 }

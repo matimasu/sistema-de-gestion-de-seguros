@@ -4,7 +4,8 @@ import { initials } from '../utils/format';
 import { Icon } from '../components/ui';
 
 const NAV_ITEMS = [
-  { to: '/panel-cliente', label: 'Mis pólizas', icon: Icon.FileText, end: true },
+  { to: '/panel-cliente', label: 'Inicio', icon: Icon.Home, end: true },
+  { to: '/panel-cliente/polizas', label: 'Mis pólizas', icon: Icon.FileText },
   { to: '/panel-cliente/nueva-denuncia', label: 'Enviar denuncia', icon: Icon.Send },
   { to: '/panel-cliente/denuncias', label: 'Mis denuncias', icon: Icon.ClipboardList },
   { to: '/panel-cliente/cuenta', label: 'Mi cuenta', icon: Icon.Lock },

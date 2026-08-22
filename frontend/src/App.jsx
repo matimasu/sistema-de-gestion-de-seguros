@@ -1,27 +1,35 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AppLayout from './layout/AppLayout';
 import ClienteLayout from './layout/ClienteLayout';
 import Login from './pages/Login';
+import { Loading } from './components/ui';
+import DashboardEmpleado from './pages/dashboard/DashboardEmpleado';
 import Bandeja from './pages/bandeja/Bandeja';
 import FormularioDetalle from './pages/bandeja/FormularioDetalle';
 import Clientes from './pages/clientes/Clientes';
 import ClienteDetalle from './pages/clientes/ClienteDetalle';
 import Polizas from './pages/polizas/Polizas';
 import PolizaDetalle from './pages/polizas/PolizaDetalle';
-import Estadisticas from './pages/estadisticas/Estadisticas';
 import Empleados from './pages/empleados/Empleados';
+import Auditoria from './pages/auditoria/Auditoria';
+import Dashboard from './pages/cliente/Dashboard';
 import MisPolizas from './pages/cliente/MisPolizas';
 import NuevaDenuncia from './pages/cliente/NuevaDenuncia';
 import MisDenuncias from './pages/cliente/MisDenuncias';
 import DenunciaDetalle from './pages/cliente/DenunciaDetalle';
 import MiCuenta from './pages/cliente/MiCuenta';
 
+// Estadisticas carga recharts + exceljs (~1.3MB); se separa del bundle principal para no
+// penalizar a Cliente/Empleado, que nunca la visitan (solo Admin la usa).
+const Estadisticas = lazy(() => import('./pages/estadisticas/Estadisticas'));
+
 function Home() {
   const { user } = useAuth();
   if (user?.rol === 'CLIENTE') return <Navigate to="/panel-cliente" replace />;
-  return <Navigate to="/bandeja" replace />;
+  return <Navigate to="/dashboard" replace />;
 }
 
 export default function App() {
@@ -40,7 +48,8 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route index element={<MisPolizas />} />
+            <Route index element={<Dashboard />} />
+            <Route path="polizas" element={<MisPolizas />} />
             <Route path="nueva-denuncia" element={<NuevaDenuncia />} />
             <Route path="denuncias" element={<MisDenuncias />} />
             <Route path="denuncias/:id" element={<DenunciaDetalle />} />
@@ -55,6 +64,7 @@ export default function App() {
               </ProtectedRoute>
             }
           >
+            <Route path="/dashboard" element={<DashboardEmpleado />} />
             <Route path="/bandeja" element={<Bandeja />} />
             <Route path="/bandeja/:id" element={<FormularioDetalle />} />
             <Route path="/clientes" element={<Clientes />} />
@@ -65,7 +75,9 @@ export default function App() {
               path="/estadisticas"
               element={
                 <ProtectedRoute adminOnly>
-                  <Estadisticas />
+                  <Suspense fallback={<Loading label="Cargando estadísticas" />}>
+                    <Estadisticas />
+                  </Suspense>
                 </ProtectedRoute>
               }
             />
@@ -74,6 +86,14 @@ export default function App() {
               element={
                 <ProtectedRoute adminOnly>
                   <Empleados />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/auditoria"
+              element={
+                <ProtectedRoute adminOnly>
+                  <Auditoria />
                 </ProtectedRoute>
               }
             />

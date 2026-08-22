@@ -11,10 +11,15 @@ spring:
     password: ${DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+
   jpa:
     hibernate:
-      # 'update' para levantar rapido en desarrollo. Pasar a 'validate' + Flyway/Liquibase en produccion.
-      ddl-auto: update
+      # El esquema lo maneja Flyway (db/migration); Hibernate solo valida que coincida.
+      ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
@@ -38,6 +43,7 @@ app:
     base-path: ${STORAGE_PATH:./almacenamiento}
     polizas-subdir: polizas
     formularios-subdir: formularios
+    max-archivos-por-entidad: ${MAX_ARCHIVOS_POR_ENTIDAD:10}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:4200,http://localhost:5173}
   admin-seed:

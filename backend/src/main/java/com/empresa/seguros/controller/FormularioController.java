@@ -1,19 +1,33 @@
 package com.empresa.seguros.controller;
 
 import com.empresa.seguros.dto.archivo.ArchivoAdjuntoResponse;
+import com.empresa.seguros.dto.formulario.AsignarResponsableRequest;
+import com.empresa.seguros.dto.formulario.CambiarEstadoRequest;
+import com.empresa.seguros.dto.formulario.CerrarFormularioRequest;
 import com.empresa.seguros.dto.formulario.FormularioDisponibleResponse;
 import com.empresa.seguros.dto.formulario.FormularioRequest;
 import com.empresa.seguros.dto.formulario.FormularioResponse;
 import com.empresa.seguros.dto.formulario.FormularioResumenResponse;
+import com.empresa.seguros.dto.formulario.HistorialFormularioResponse;
+import com.empresa.seguros.dto.formulario.SolicitarDocumentacionRequest;
 import com.empresa.seguros.model.Usuario;
 import com.empresa.seguros.model.enums.EstadoLectura;
+import com.empresa.seguros.model.enums.EstadoOperativo;
 import com.empresa.seguros.model.enums.TipoEntidadArchivo;
+import com.empresa.seguros.model.enums.TipoFormulario;
 import com.empresa.seguros.service.ArchivoAdjuntoService;
+import com.empresa.seguros.service.AuditoriaService;
 import com.empresa.seguros.service.FormularioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,6 +36,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -32,6 +47,7 @@ public class FormularioController {
 
     private final FormularioService formularioService;
     private final ArchivoAdjuntoService archivoAdjuntoService;
+    private final AuditoriaService auditoriaService;
 
     // ---- Cliente ----
 
@@ -46,8 +62,12 @@ public class FormularioController {
     @PostMapping
     @Operation(summary = "Envia un formulario de siniestro (Cliente, o Empleado/Admin en su nombre)")
     public ResponseEntity<FormularioResponse> crear(@Valid @RequestBody FormularioRequest request,
-                                                      @AuthenticationPrincipal Usuario usuario) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(formularioService.crear(request, usuario));
+                                                      @AuthenticationPrincipal Usuario usuario,
+                                                      HttpServletRequest httpRequest) {
+        FormularioResponse creado = formularioService.crear(request, usuario);
+        auditoriaService.registrar(usuario, "CREAR_FORMULARIO", "FORMULARIO", creado.getId(),
+                "Tipo " + creado.getTipoFormulario(), httpRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
     @PostMapping("/{id}/archivos")
@@ -95,21 +115,39 @@ public class FormularioController {
 
     @GetMapping("/bandeja")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
-    @Operation(summary = "Bandeja principal: NO_LEIDO ordenado por fecha_envio ASC")
-    public ResponseEntity<List<FormularioResumenResponse>> bandejaPrincipal() {
-        return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.NO_LEIDO));
+    @Operation(summary = "Bandeja principal: NO_LEIDO, paginada y con filtros resueltos en backend (secciones 11 y 12)")
+    public ResponseEntity<Page<FormularioResumenResponse>> bandejaPrincipal(
+            @RequestParam(required = false) EstadoOperativo estadoOperativo,
+            @RequestParam(required = false) TipoFormulario tipo,
+            @RequestParam(required = false) String cliente,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @PageableDefault(size = 25, sort = "fechaEnvio", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.NO_LEIDO, estadoOperativo, tipo, cliente, desde, hasta, pageable));
     }
 
     @GetMapping("/leidos")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
-    public ResponseEntity<List<FormularioResumenResponse>> leidos() {
-        return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.LEIDO));
+    public ResponseEntity<Page<FormularioResumenResponse>> leidos(
+            @RequestParam(required = false) EstadoOperativo estadoOperativo,
+            @RequestParam(required = false) TipoFormulario tipo,
+            @RequestParam(required = false) String cliente,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @PageableDefault(size = 25, sort = "fechaEnvio", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.LEIDO, estadoOperativo, tipo, cliente, desde, hasta, pageable));
     }
 
     @GetMapping("/en-revision")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
-    public ResponseEntity<List<FormularioResumenResponse>> enRevision() {
-        return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.EN_REVISION));
+    public ResponseEntity<Page<FormularioResumenResponse>> enRevision(
+            @RequestParam(required = false) EstadoOperativo estadoOperativo,
+            @RequestParam(required = false) TipoFormulario tipo,
+            @RequestParam(required = false) String cliente,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @PageableDefault(size = 25, sort = "fechaEnvio", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(formularioService.bandeja(EstadoLectura.EN_REVISION, estadoOperativo, tipo, cliente, desde, hasta, pageable));
     }
 
     @PutMapping("/{id}/marcar-no-leido")
@@ -130,6 +168,66 @@ public class FormularioController {
     public ResponseEntity<FormularioResponse> finalizarRevision(@PathVariable Long id,
                                                                    @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(formularioService.finalizarRevision(id, usuario));
+    }
+
+    // ---- Workflow operativo: estado, responsable, documentacion, cierre (Fase 2 del informe) ----
+
+    @PutMapping("/{id}/estado")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
+    @Operation(summary = "Cambia el estado operativo del siniestro (independiente del estado de lectura)")
+    public ResponseEntity<FormularioResponse> cambiarEstado(@PathVariable Long id,
+                                                              @Valid @RequestBody CambiarEstadoRequest request,
+                                                              @AuthenticationPrincipal Usuario usuario,
+                                                              HttpServletRequest httpRequest) {
+        FormularioResponse actualizado = formularioService.cambiarEstado(id, request.getEstadoOperativo(), request.getNota(), usuario);
+        auditoriaService.registrar(usuario, "CAMBIAR_ESTADO_FORMULARIO", "FORMULARIO", id,
+                "Nuevo estado: " + request.getEstadoOperativo(), httpRequest);
+        return ResponseEntity.ok(actualizado);
+    }
+
+    @PutMapping("/{id}/responsable")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
+    @Operation(summary = "Asigna (o quita, si empleadoId es null) el responsable del siniestro")
+    public ResponseEntity<FormularioResponse> asignarResponsable(@PathVariable Long id,
+                                                                    @RequestBody AsignarResponsableRequest request,
+                                                                    @AuthenticationPrincipal Usuario usuario,
+                                                                    HttpServletRequest httpRequest) {
+        FormularioResponse actualizado = formularioService.asignarResponsable(id, request.getEmpleadoId(), usuario);
+        auditoriaService.registrar(usuario, "ASIGNAR_RESPONSABLE_FORMULARIO", "FORMULARIO", id,
+                "Responsable: " + request.getEmpleadoId(), httpRequest);
+        return ResponseEntity.ok(actualizado);
+    }
+
+    @PutMapping("/{id}/solicitar-documentacion")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
+    @Operation(summary = "Marca el siniestro como esperando documentacion adicional del cliente")
+    public ResponseEntity<FormularioResponse> solicitarDocumentacion(@PathVariable Long id,
+                                                                        @RequestBody SolicitarDocumentacionRequest request,
+                                                                        @AuthenticationPrincipal Usuario usuario,
+                                                                        HttpServletRequest httpRequest) {
+        FormularioResponse actualizado = formularioService.solicitarDocumentacion(id, request.getMensaje(), usuario);
+        auditoriaService.registrar(usuario, "SOLICITAR_DOCUMENTACION", "FORMULARIO", id, request.getMensaje(), httpRequest);
+        return ResponseEntity.ok(actualizado);
+    }
+
+    @PutMapping("/{id}/cerrar")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
+    @Operation(summary = "Cierra el siniestro como RESUELTO o RECHAZADO")
+    public ResponseEntity<FormularioResponse> cerrar(@PathVariable Long id,
+                                                       @Valid @RequestBody CerrarFormularioRequest request,
+                                                       @AuthenticationPrincipal Usuario usuario,
+                                                       HttpServletRequest httpRequest) {
+        FormularioResponse actualizado = formularioService.cerrar(id, request.getResultado(), request.getMotivo(), usuario);
+        auditoriaService.registrar(usuario, "CERRAR_FORMULARIO", "FORMULARIO", id,
+                "Resultado: " + request.getResultado(), httpRequest);
+        return ResponseEntity.ok(actualizado);
+    }
+
+    @GetMapping("/{id}/historial")
+    @Operation(summary = "Timeline del siniestro: quien hizo que y cuando (seccion 8 del informe)")
+    public ResponseEntity<List<HistorialFormularioResponse>> historial(@PathVariable Long id,
+                                                                          @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(formularioService.historial(id, usuario));
     }
 
     private void validarClientePropioOStaff(Long clienteId, Usuario usuario) {

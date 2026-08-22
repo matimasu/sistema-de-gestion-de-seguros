@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+
 const iconBase = {
   viewBox: '0 0 24 24',
   width: 17,
@@ -84,6 +86,24 @@ export const Icon = {
     <svg {...iconBase} {...p}>
       <circle cx="10.8" cy="10.8" r="6.3" />
       <path d="m20 20-4.3-4.3" />
+    </svg>
+  ),
+  Home: (p) => (
+    <svg {...iconBase} {...p}>
+      <path d="M4 11.2 12 4l8 7.2" />
+      <path d="M6 9.7V19a1 1 0 0 0 1 1h3.2v-5.2h3.6V20H17a1 1 0 0 0 1-1V9.7" />
+    </svg>
+  ),
+  Upload: (p) => (
+    <svg {...iconBase} {...p}>
+      <path d="M12 15.5V4.5" />
+      <path d="m7.5 9 4.5-4.5L16.5 9" />
+      <path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+    </svg>
+  ),
+  Check: (p) => (
+    <svg {...iconBase} {...p}>
+      <path d="m4.5 12.5 5 5 10-10" />
     </svg>
   ),
 };
@@ -238,5 +258,86 @@ export function DynamicField({ field, value, onChange }) {
         {...common}
       />
     </Field>
+  );
+}
+
+/**
+ * Zona de arrastrar-y-soltar para adjuntar archivos (Fase 3 — UX cliente). Envuelve el mismo
+ * patrón de `<input type="file">` oculto que ya usaban las pantallas de cliente, sumando
+ * drag&drop. La validación real de tipo/tamaño la sigue haciendo el backend.
+ */
+export function Dropzone({ accept, multiple = true, hint, onFiles }) {
+  const inputRef = useRef(null);
+  const [arrastrando, setArrastrando] = useState(false);
+
+  function agregar(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length) onFiles(files);
+  }
+
+  return (
+    <div
+      className={`dropzone ${arrastrando ? 'active' : ''}`}
+      onClick={() => inputRef.current?.click()}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setArrastrando(true);
+      }}
+      onDragLeave={() => setArrastrando(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setArrastrando(false);
+        agregar(e.dataTransfer.files);
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      <Icon.Upload width={22} height={22} />
+      <p>
+        <strong>Arrastrá archivos acá</strong> o hacé clic para elegirlos
+      </p>
+      {hint && <span className="hint">{hint}</span>}
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        onChange={(e) => {
+          agregar(e.target.files);
+          e.target.value = '';
+        }}
+        style={{ display: 'none' }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Barra de progreso por pasos, usada por el wizard de "Enviar denuncia". Solo permite volver
+ * a un paso ya visitado (`index < current`); no deja saltar hacia adelante saltándose la
+ * validación de los pasos intermedios.
+ */
+export function Stepper({ steps, current, onStepClick }) {
+  return (
+    <div className="stepper">
+      {steps.map((step, idx) => {
+        const estado = idx < current ? 'done' : idx === current ? 'active' : 'pending';
+        const clickable = idx < current;
+        return (
+          <div key={step.key} className={`step ${estado}`}>
+            <button
+              type="button"
+              className="step-dot"
+              disabled={!clickable}
+              onClick={() => clickable && onStepClick(idx)}
+              aria-current={idx === current ? 'step' : undefined}
+            >
+              {estado === 'done' ? <Icon.Check width={13} height={13} /> : idx + 1}
+            </button>
+            <span className="step-label">{step.label}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

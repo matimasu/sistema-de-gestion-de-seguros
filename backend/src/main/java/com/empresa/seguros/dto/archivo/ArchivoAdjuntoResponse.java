@@ -18,6 +18,7 @@ public class ArchivoAdjuntoResponse {
     private Long id;
     private String nombreOriginal;
     private String url;
+    private String checksum;
     private TipoEntidadArchivo tipoEntidad;
     private Long entidadId;
     private LocalDateTime fechaSubida;

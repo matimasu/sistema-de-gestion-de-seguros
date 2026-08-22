@@ -4,11 +4,13 @@ import com.empresa.seguros.dto.poliza.PolizaRequest;
 import com.empresa.seguros.dto.poliza.PolizaResponse;
 import com.empresa.seguros.model.Usuario;
 import com.empresa.seguros.service.ArchivoAdjuntoService;
+import com.empresa.seguros.service.AuditoriaService;
 import com.empresa.seguros.service.PolizaService;
 import com.empresa.seguros.model.enums.TipoEntidadArchivo;
 import com.empresa.seguros.dto.archivo.ArchivoAdjuntoResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,12 +30,17 @@ public class PolizaController {
 
     private final PolizaService polizaService;
     private final ArchivoAdjuntoService archivoAdjuntoService;
+    private final AuditoriaService auditoriaService;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
     @Operation(summary = "Carga una poliza para un cliente")
-    public ResponseEntity<PolizaResponse> crear(@Valid @RequestBody PolizaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(polizaService.crear(request));
+    public ResponseEntity<PolizaResponse> crear(@Valid @RequestBody PolizaRequest request,
+                                                 @AuthenticationPrincipal Usuario usuario,
+                                                 HttpServletRequest httpRequest) {
+        PolizaResponse creada = polizaService.crear(request);
+        auditoriaService.registrar(usuario, "CREAR_POLIZA", "POLIZA", creada.getId(), creada.getNumeroPoliza(), httpRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 
     @GetMapping
@@ -65,13 +72,17 @@ public class PolizaController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
-    public ResponseEntity<PolizaResponse> actualizar(@PathVariable Long id, @RequestBody PolizaRequest request) {
-        return ResponseEntity.ok(polizaService.actualizar(id, request));
+    public ResponseEntity<PolizaResponse> actualizar(@PathVariable Long id, @RequestBody PolizaRequest request,
+                                                      @AuthenticationPrincipal Usuario usuario,
+                                                      HttpServletRequest httpRequest) {
+        PolizaResponse actualizada = polizaService.actualizar(id, request);
+        auditoriaService.registrar(usuario, "ACTUALIZAR_POLIZA", "POLIZA", id, null, httpRequest);
+        return ResponseEntity.ok(actualizada);
     }
 
     @PostMapping("/{id}/archivos")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','EMPLEADO')")
-    @Operation(summary = "Sube el PDF/adjunto de la poliza (se identifica y extraen datos automaticamente)")
+    @Operation(summary = "Sube un adjunto de la poliza (PDF, JPG o PNG)")
     public ResponseEntity<ArchivoAdjuntoResponse> subirArchivo(@PathVariable Long id,
                                                                  @RequestParam("file") MultipartFile file,
                                                                  @AuthenticationPrincipal Usuario usuario) {

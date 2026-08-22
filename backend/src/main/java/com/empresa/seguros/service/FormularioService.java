@@ -4,20 +4,29 @@ import com.empresa.seguros.dto.formulario.FormularioDisponibleResponse;
 import com.empresa.seguros.dto.formulario.FormularioRequest;
 import com.empresa.seguros.dto.formulario.FormularioResponse;
 import com.empresa.seguros.dto.formulario.FormularioResumenResponse;
+import com.empresa.seguros.dto.formulario.HistorialFormularioResponse;
 import com.empresa.seguros.exception.BusinessRuleException;
 import com.empresa.seguros.exception.ForbiddenOperationException;
 import com.empresa.seguros.exception.ResourceNotFoundException;
 import com.empresa.seguros.mapper.NombreHelper;
 import com.empresa.seguros.model.*;
 import com.empresa.seguros.model.enums.EstadoLectura;
+import com.empresa.seguros.model.enums.EstadoOperativo;
 import com.empresa.seguros.model.enums.Rol;
 import com.empresa.seguros.model.enums.TipoFormulario;
 import com.empresa.seguros.model.enums.TipoPoliza;
+import com.empresa.seguros.repository.EmpleadoRepository;
 import com.empresa.seguros.repository.FormularioRepository;
+import com.empresa.seguros.repository.spec.FormularioSpecifications;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 
@@ -35,6 +44,8 @@ public class FormularioService {
     private final FormularioRepository formularioRepository;
     private final ClienteService clienteService;
     private final PolizaService polizaService;
+    private final EmpleadoRepository empleadoRepository;
+    private final HistorialFormularioService historialFormularioService;
 
     // =========================================================================
     // Disponibilidad (que formularios puede completar el cliente hoy)
@@ -106,7 +117,9 @@ public class FormularioService {
         formulario.setDetalleHecho(request.getDetalleHecho());
         formulario.setEstadoLectura(EstadoLectura.NO_LEIDO);
 
-        return toResponse(formularioRepository.save(formulario));
+        Formulario guardado = formularioRepository.save(formulario);
+        historialFormularioService.registrar(guardado, solicitante, NombreHelper.nombreCliente(cliente) + " envio la denuncia");
+        return toResponse(guardado);
     }
 
     private Formulario construirEntidad(FormularioRequest request, Cliente cliente) {
@@ -253,11 +266,23 @@ public class FormularioService {
     // Bandeja tipo Gmail (Empleado / Admin) - seccion 5
     // =========================================================================
 
+    /**
+     * Bandeja paginada con filtros resueltos en backend (secciones 11 y 12 del informe): antes
+     * `Bandeja.jsx` traia la lista completa por estado de lectura y filtraba con `.filter()` en
+     * React por cliente/tipo/fecha.
+     */
     @Transactional(readOnly = true)
-    public List<FormularioResumenResponse> bandeja(EstadoLectura estado) {
-        return formularioRepository.findByEstadoLecturaOrderByFechaEnvioAsc(estado).stream()
-                .map(this::toResumen)
-                .toList();
+    public Page<FormularioResumenResponse> bandeja(EstadoLectura estado, EstadoOperativo estadoOperativo,
+                                                     TipoFormulario tipo, String cliente,
+                                                     LocalDate desde, LocalDate hasta, Pageable pageable) {
+        Specification<Formulario> spec = Specification.<Formulario>unrestricted()
+                .and(FormularioSpecifications.estadoLectura(estado))
+                .and(FormularioSpecifications.estadoOperativo(estadoOperativo))
+                .and(FormularioSpecifications.tipoFormulario(tipo))
+                .and(FormularioSpecifications.clienteTexto(cliente))
+                .and(FormularioSpecifications.desde(desde != null ? desde.atStartOfDay() : null))
+                .and(FormularioSpecifications.hasta(hasta != null ? hasta.atTime(23, 59, 59) : null));
+        return formularioRepository.findAll(spec, pageable).map(this::toResumen);
     }
 
     @Transactional
@@ -267,6 +292,7 @@ public class FormularioService {
         if (formulario.getEstadoLectura() == EstadoLectura.NO_LEIDO) {
             formulario.marcarLeido(solicitante);
             formularioRepository.save(formulario);
+            historialFormularioService.registrar(formulario, solicitante, solicitante.getEmail() + " abrio la denuncia");
         }
         return toResponse(formulario);
     }
@@ -291,6 +317,87 @@ public class FormularioService {
         Formulario formulario = buscar(id);
         formulario.marcarLeido(solicitante);
         return toResponse(formularioRepository.save(formulario));
+    }
+
+    // =========================================================================
+    // Workflow operativo: estado, responsable, documentacion, cierre (Fase 2 del informe)
+    // =========================================================================
+
+    @Transactional
+    public FormularioResponse cambiarEstado(Long id, EstadoOperativo nuevoEstado, String nota, Usuario actor) {
+        Formulario formulario = buscar(id);
+        formulario.setEstadoOperativo(nuevoEstado);
+        formulario.setFechaUltimoCambioEstado(LocalDateTime.now());
+        Formulario guardado = formularioRepository.save(formulario);
+
+        String descripcion = actor.getEmail() + " cambio el estado a " + nuevoEstado;
+        if (nota != null && !nota.isBlank()) {
+            descripcion += ": " + nota;
+        }
+        historialFormularioService.registrar(guardado, actor, descripcion);
+        return toResponse(guardado);
+    }
+
+    @Transactional
+    public FormularioResponse asignarResponsable(Long id, Long empleadoId, Usuario actor) {
+        Formulario formulario = buscar(id);
+
+        String descripcion;
+        if (empleadoId == null) {
+            formulario.setResponsable(null);
+            descripcion = actor.getEmail() + " quito el responsable asignado";
+        } else {
+            Empleado empleado = empleadoRepository.findById(empleadoId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado: " + empleadoId));
+            formulario.setResponsable(empleado);
+            descripcion = actor.getEmail() + " asigno el caso a " + empleado.getEmail();
+        }
+
+        Formulario guardado = formularioRepository.save(formulario);
+        historialFormularioService.registrar(guardado, actor, descripcion);
+        return toResponse(guardado);
+    }
+
+    @Transactional
+    public FormularioResponse solicitarDocumentacion(Long id, String mensaje, Usuario actor) {
+        Formulario formulario = buscar(id);
+        formulario.setEstadoOperativo(EstadoOperativo.DOCUMENTACION_SOLICITADA);
+        formulario.setFechaUltimoCambioEstado(LocalDateTime.now());
+        Formulario guardado = formularioRepository.save(formulario);
+
+        String descripcion = actor.getEmail() + " solicito documentacion adicional";
+        if (mensaje != null && !mensaje.isBlank()) {
+            descripcion += ": " + mensaje;
+        }
+        historialFormularioService.registrar(guardado, actor, descripcion);
+        return toResponse(guardado);
+    }
+
+    @Transactional
+    public FormularioResponse cerrar(Long id, EstadoOperativo resultado, String motivo, Usuario actor) {
+        if (resultado != EstadoOperativo.RESUELTO && resultado != EstadoOperativo.RECHAZADO) {
+            throw new BusinessRuleException("El resultado del cierre debe ser RESUELTO o RECHAZADO");
+        }
+
+        Formulario formulario = buscar(id);
+        formulario.setEstadoOperativo(resultado);
+        formulario.setFechaUltimoCambioEstado(LocalDateTime.now());
+        formulario.setMotivoCierre(motivo);
+        Formulario guardado = formularioRepository.save(formulario);
+
+        String descripcion = actor.getEmail() + " cerro el siniestro como " + resultado;
+        if (motivo != null && !motivo.isBlank()) {
+            descripcion += ": " + motivo;
+        }
+        historialFormularioService.registrar(guardado, actor, descripcion);
+        return toResponse(guardado);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HistorialFormularioResponse> historial(Long id, Usuario solicitante) {
+        Formulario formulario = buscar(id);
+        validarAcceso(formulario, solicitante);
+        return historialFormularioService.listar(formulario.getId());
     }
 
     @Transactional(readOnly = true)
@@ -335,6 +442,9 @@ public class FormularioService {
                 .fechaLectura(f.getFechaLectura())
                 .provincia(f.getProvincia())
                 .localidad(f.getLocalidad())
+                .estadoOperativo(f.getEstadoOperativo())
+                .responsableId(f.getResponsable() != null ? f.getResponsable().getId() : null)
+                .responsableNombre(f.getResponsable() != null ? f.getResponsable().getEmail() : null)
                 .build();
     }
 
@@ -356,7 +466,12 @@ public class FormularioService {
                 .estadoLectura(f.getEstadoLectura())
                 .leidoPorId(f.getLeidoPor() != null ? f.getLeidoPor().getId() : null)
                 .leidoPorNombre(f.getLeidoPor() != null ? f.getLeidoPor().getEmail() : null)
-                .fechaLectura(f.getFechaLectura());
+                .fechaLectura(f.getFechaLectura())
+                .estadoOperativo(f.getEstadoOperativo())
+                .responsableId(f.getResponsable() != null ? f.getResponsable().getId() : null)
+                .responsableNombre(f.getResponsable() != null ? f.getResponsable().getEmail() : null)
+                .fechaUltimoCambioEstado(f.getFechaUltimoCambioEstado())
+                .motivoCierre(f.getMotivoCierre());
 
         if (f instanceof FormularioAutomotores a) {
             b.patente(a.getPatente()).nombreTitularPoliza(a.getNombreTitularPoliza())

@@ -1,5 +1,6 @@
 package com.empresa.seguros.service;
 
+import com.empresa.seguros.dto.archivo.ArchivoAdjuntoResponse;
 import com.empresa.seguros.dto.poliza.PolizaRequest;
 import com.empresa.seguros.dto.poliza.PolizaResponse;
 import com.empresa.seguros.exception.BusinessRuleException;
@@ -9,6 +10,7 @@ import com.empresa.seguros.model.Cliente;
 import com.empresa.seguros.model.Poliza;
 import com.empresa.seguros.model.Usuario;
 import com.empresa.seguros.model.enums.Rol;
+import com.empresa.seguros.model.enums.TipoEntidadArchivo;
 import com.empresa.seguros.model.enums.TipoPoliza;
 import com.empresa.seguros.repository.PolizaRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,8 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +29,7 @@ public class PolizaService {
 
     private final PolizaRepository polizaRepository;
     private final ClienteService clienteService;
+    private final ArchivoAdjuntoService archivoAdjuntoService;
 
     @Transactional
     public PolizaResponse crear(PolizaRequest request) {
@@ -48,10 +53,19 @@ public class PolizaService {
         return toResponse(polizaRepository.save(poliza));
     }
 
+    /**
+     * Trae, en una sola consulta adicional (no una por poliza), los archivos de cada poliza del
+     * cliente — evita el N+1 que tenia "Mis polizas" en el frontend (seccion 13 del informe).
+     */
     @Transactional(readOnly = true)
     public List<PolizaResponse> listarPorCliente(Long clienteId, Usuario solicitante) {
         validarAccesoCliente(clienteId, solicitante);
-        return polizaRepository.findByClienteId(clienteId).stream().map(this::toResponse).toList();
+        List<Poliza> polizas = polizaRepository.findByClienteId(clienteId);
+        Map<Long, List<ArchivoAdjuntoResponse>> archivosPorPoliza = archivoAdjuntoService.listarPorEntidades(
+                TipoEntidadArchivo.POLIZA, polizas.stream().map(Poliza::getId).toList());
+        return polizas.stream()
+                .map(p -> toResponse(p, archivosPorPoliza.getOrDefault(p.getId(), Collections.emptyList())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -142,6 +156,10 @@ public class PolizaService {
     }
 
     public PolizaResponse toResponse(Poliza poliza) {
+        return toResponse(poliza, null);
+    }
+
+    private PolizaResponse toResponse(Poliza poliza, List<ArchivoAdjuntoResponse> archivos) {
         return PolizaResponse.builder()
                 .id(poliza.getId())
                 .numeroPoliza(poliza.getNumeroPoliza())
@@ -155,6 +173,7 @@ public class PolizaService {
                 .titularDni(poliza.getTitularDni())
                 .clienteId(poliza.getCliente().getId())
                 .clienteNombre(clienteService.nombreCompleto(poliza.getCliente()))
+                .archivos(archivos)
                 .build();
     }
 }

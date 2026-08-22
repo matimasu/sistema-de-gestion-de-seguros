@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { validarArchivo } from '../api/archivos';
-import { API_URL, apiErrorMessage } from '../api/client';
+import { apiErrorMessage } from '../api/client';
 import { Modal, Button, Field } from './ui';
+import ArchivoPreviewModal from './ArchivoPreviewModal';
 
 function humanizeKey(key) {
   const spaced = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ');
@@ -20,14 +21,15 @@ function parseDatos(json) {
 }
 
 /**
- * Vista previa de "revisar y validar" (sección 6): muestra los datos que el sistema extrajo
- * automáticamente del PDF y deja que Empleado/Admin los corrija antes de confirmar.
+ * Vista previa de "revisar y validar" (sección 6): permite a Empleado/Admin marcar un archivo
+ * como revisado. No hay analisis/extraccion automatica de contenido.
  */
 export default function ValidarArchivoModal({ archivo, onClose, onValidado }) {
   const datosIniciales = useMemo(() => parseDatos(archivo.datosExtraidosJson), [archivo.datosExtraidosJson]);
   const [campos, setCampos] = useState(datosIniciales);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(false);
 
   const claves = Object.keys(datosIniciales);
   const sinDatos = claves.length === 0;
@@ -72,11 +74,19 @@ export default function ValidarArchivoModal({ archivo, onClose, onValidado }) {
       {error && <div className="banner-error" style={{ marginBottom: 14 }}>{error}</div>}
 
       <p className="sub" style={{ marginBottom: 14 }}>
-        <a href={`${API_URL}${archivo.url}`} target="_blank" rel="noreferrer">
+        <a
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            setPreview(true);
+          }}
+        >
           Ver {archivo.nombreOriginal}
         </a>{' '}
-        para comparar contra los datos detectados automáticamente.
+        antes de confirmar.
       </p>
+
+      {preview && <ArchivoPreviewModal archivo={archivo} onClose={() => setPreview(false)} />}
 
       {sinDatos ? (
         <p className="sub" style={{ marginBottom: 4 }}>

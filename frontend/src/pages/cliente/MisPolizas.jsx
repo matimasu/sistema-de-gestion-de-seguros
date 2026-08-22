@@ -1,30 +1,31 @@
 import { useEffect, useState } from 'react';
-import { listarPolizasPorCliente, listarArchivosPoliza } from '../../api/polizas';
-import { apiErrorMessage, API_URL } from '../../api/client';
+import { listarPolizasPorCliente } from '../../api/polizas';
+import { abrirArchivo } from '../../api/archivos';
+import { apiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { Loading, EmptyState, Badge, Button } from '../../components/ui';
+import ArchivoPreviewModal from '../../components/ArchivoPreviewModal';
 import { TIPOS_POLIZA } from '../../utils/constants';
+import { alertaVigencia } from '../../utils/polizas';
 import { formatDate } from '../../utils/format';
 
-/** El cliente ve (y descarga) únicamente sus propias pólizas (sección 6 de la documentación). */
+/**
+ * El cliente ve (y descarga) únicamente sus propias pólizas (sección 6 de la documentación).
+ * `GET /api/polizas/cliente/{id}` ya trae los archivos de cada póliza embebidos (sección 13 del
+ * informe): antes se pedía un request de archivos extra por cada póliza.
+ */
 export default function MisPolizas() {
   const { user } = useAuth();
   const [polizas, setPolizas] = useState([]);
-  const [archivosPorPoliza, setArchivosPorPoliza] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [previewArchivo, setPreviewArchivo] = useState(null);
 
   useEffect(() => {
     setLoading(true);
     setError('');
     listarPolizasPorCliente(user.id)
-      .then(async (data) => {
-        setPolizas(data);
-        const entries = await Promise.all(
-          data.map((p) => listarArchivosPoliza(p.id).then((a) => [p.id, a]).catch(() => [p.id, []]))
-        );
-        setArchivosPorPoliza(Object.fromEntries(entries));
-      })
+      .then(setPolizas)
       .catch((err) => setError(apiErrorMessage(err, 'No se pudieron cargar tus pólizas')))
       .finally(() => setLoading(false));
   }, [user.id]);
@@ -46,14 +47,19 @@ export default function MisPolizas() {
 
       {!loading && !error && polizas.length > 0 && (
         <div style={{ display: 'grid', gap: 14 }}>
-          {polizas.map((p) => (
+          {polizas.map((p) => {
+            const alerta = alertaVigencia(p);
+            return (
             <div className="card card-pad" key={p.id}>
               <div className="page-head" style={{ marginBottom: 12 }}>
                 <div>
                   <span className="auth-eyebrow">{TIPOS_POLIZA[p.tipoPoliza] || p.tipoPoliza}</span>
                   <h2 className="mono">{p.numeroPoliza}</h2>
                 </div>
-                <Badge tone={p.vigente ? 'teal' : 'brick'}>{p.vigente ? 'Vigente' : 'Vencida'}</Badge>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {alerta && <Badge tone={alerta.tone}>{alerta.mensaje}</Badge>}
+                  <Badge tone={p.vigente ? 'teal' : 'brick'}>{p.vigente ? 'Vigente' : 'Vencida'}</Badge>
+                </div>
               </div>
               <dl className="deflist">
                 <div className="item">
@@ -69,27 +75,36 @@ export default function MisPolizas() {
               </dl>
 
               <div className="section-label">Documentación</div>
-              {(archivosPorPoliza[p.id] || []).length === 0 && (
+              {(p.archivos || []).length === 0 && (
                 <p className="sub" style={{ marginBottom: 8 }}>No hay archivos cargados para esta póliza todavía.</p>
               )}
-              {(archivosPorPoliza[p.id] || []).map((a) => (
+              {(p.archivos || []).map((a) => (
                 <div className="file-row" key={a.id}>
-                  <a href={`${API_URL}${a.url}`} target="_blank" rel="noreferrer">
+                  <a
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPreviewArchivo(a);
+                    }}
+                  >
                     {a.nombreOriginal}
                   </a>
                   <Button
                     tone="ghost"
                     size="sm"
-                    onClick={() => window.open(`${API_URL}${a.url}`, '_blank')}
+                    onClick={() => abrirArchivo(a.id, { nombreOriginal: a.nombreOriginal, forzarDescarga: true })}
                   >
                     Descargar
                   </Button>
                 </div>
               ))}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
+
+      {previewArchivo && <ArchivoPreviewModal archivo={previewArchivo} onClose={() => setPreviewArchivo(null)} />}
     </div>
   );
 }

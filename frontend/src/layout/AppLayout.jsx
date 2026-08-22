@@ -5,11 +5,13 @@ import { initials } from '../utils/format';
 import { Icon } from '../components/ui';
 
 const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Inicio', icon: Icon.Home, end: true },
   { to: '/bandeja', label: 'Bandeja de siniestros', icon: Icon.Inbox },
   { to: '/clientes', label: 'Clientes', icon: Icon.Folder },
   { to: '/polizas', label: 'Pólizas', icon: Icon.FileText },
   { to: '/estadisticas', label: 'Estadísticas', icon: Icon.BarChart, adminOnly: true },
   { to: '/empleados', label: 'Empleados', icon: Icon.Users, adminOnly: true },
+  { to: '/auditoria', label: 'Auditoría', icon: Icon.Lock, adminOnly: true },
 ];
 
 export default function AppLayout() {
@@ -48,6 +50,7 @@ export default function AppLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.end}
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
               >
                 <span className="nav-icon">

@@ -1,5 +1,6 @@
 package com.empresa.seguros.dto.poliza;
 
+import com.empresa.seguros.dto.archivo.ArchivoAdjuntoResponse;
 import com.empresa.seguros.model.enums.TipoPoliza;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Getter
 @Setter
@@ -27,4 +29,7 @@ public class PolizaResponse {
     private String patente;
     private String titularNombre;
     private String titularDni;
+
+    /** Solo se completa en `listarPorCliente` (seccion 13: evita el N+1 de "Mis polizas"). Null en el resto. */
+    private List<ArchivoAdjuntoResponse> archivos;
 }
